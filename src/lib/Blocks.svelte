@@ -5,7 +5,7 @@
 	const tone = (i) =>
 		i <= score.x
 			? i > old ? 'bg-[#1b9a5b]' : 'bg-brand'
-			: i <= old ? 'border-2 border-club' : 'bg-slate-200';
+			: i <= old ? 'border-2 border-red-600' : 'bg-slate-200';
 </script>
 
 <span class="flex shrink-0 items-center gap-2" aria-label="{score.x} dari {score.max}">
@@ -15,5 +15,5 @@
 		{/each}
 	</span>
 	<b class="font-display w-4 text-right text-lg leading-none print:text-sm">{score.x}</b>
-	<span class={['w-6 text-xs font-semibold', delta > 0 ? 'text-[#14784a]' : 'text-club']}>{delta > 0 ? `+${delta}` : delta || ''}</span>
+	<span class={['w-6 text-xs font-semibold', delta > 0 ? 'text-[#14784a]' : 'text-red-600']}>{delta > 0 ? `+${delta}` : delta || ''}</span>
 </span>

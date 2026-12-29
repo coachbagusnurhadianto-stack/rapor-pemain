@@ -30,8 +30,8 @@
 	{/if}
 	<main
 		class={data.loggedIn
-			? 'mx-auto min-h-dvh max-w-xl bg-white pb-24 print:max-w-none print:pb-0'
-			: 'min-h-dvh'}
+			? 'mx-auto min-h-dvh max-w-xl bg-white pb-24 print:min-h-0 print:max-w-none print:pb-0'
+			: 'min-h-dvh print:min-h-0'}
 	>
 		{@render children()}
 	</main>

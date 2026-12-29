@@ -41,7 +41,15 @@
 }
 
 @media print {
-	body { background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+	*, *::before, *::after {
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+	}
+	html, body {
+		height: auto;
+		min-height: 0;
+		background: white;
+	}
 	tr { break-inside: avoid; }
-	@page { size: A4; margin: 12mm; }
+	@page { size: A4; margin: 10mm; }
 }

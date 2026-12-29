@@ -55,19 +55,19 @@
 	{#if !test}
 		<Hero title={data.player.name}>Belum ada penilaian</Hero>
 	{:else}
-		<header class="bg-brand relative overflow-hidden px-6 py-6 text-white print:py-4">
-			<div class="bg-club absolute -top-6 -right-7 h-[120%] w-16 rotate-[24deg]" aria-hidden="true"></div>
+		<header class="bg-brand border-club relative overflow-hidden border-b-4 px-6 py-6 text-white print:px-5 print:py-3">
+			<div class="bg-club absolute -top-10 -right-8 h-[180%] w-16 rotate-[24deg] print:w-14" aria-hidden="true"></div>
 			<div class="relative">
-				<div class="mb-3 flex items-center gap-2 text-sm text-white/75">
-					{#if settings.logo}<img src={settings.logo} alt="Logo" class="h-10 w-10 object-contain" />{/if}
+				<div class="mb-3 flex items-center gap-2 text-sm text-white/75 print:mb-1.5 print:text-xs">
+					{#if settings.logo}<img src={settings.logo} alt="Logo" class="h-10 w-10 object-contain print:h-8 print:w-8" />{/if}
 					<span>Rapor pemain {settings.club}<br />{settings.address}</span>
 				</div>
-				<h1 class="font-display max-w-[85%] text-5xl leading-[0.95] font-bold break-words print:text-4xl">{data.player.name}</h1>
+				<h1 class="font-display max-w-[85%] text-5xl leading-[0.95] font-bold break-words print:text-3xl">{data.player.name}</h1>
 				{#if average(rows)}
-					<div class="mt-4 flex items-end gap-4">
-						<strong class="font-display text-8xl leading-[0.8] font-bold print:text-6xl">{average(rows)}</strong>
-						<p class="text-sm text-white/75">
-							{#if trend}<span class="font-display block text-2xl font-bold text-white">{trend}</span>dari {previous.date}{:else}Rata-rata dari {top}{/if}
+					<div class="mt-4 flex items-end gap-4 print:mt-2 print:gap-3">
+						<strong class="font-display text-8xl leading-[0.8] font-bold print:text-5xl">{average(rows)}</strong>
+						<p class="text-sm text-white/75 print:text-xs">
+							{#if trend}<span class="font-display block text-2xl font-bold text-white print:text-lg">{trend}</span>dari {previous.date}{:else}Rata-rata dari {top}{/if}
 						</p>
 					</div>
 				{/if}
@@ -89,35 +89,38 @@
 	{#if !test}
 		<div class="px-6 py-6"><a class="btn-primary" href="/nilai?p={data.player.id}">Mulai nilai</a></div>
 	{:else}
-		<article class="space-y-4 px-6 py-4 text-sm print:space-y-2 print:px-0 print:py-3 print:text-[11px]">
-			<div class="grid grid-cols-3 gap-x-4 gap-y-2 border-b border-slate-200 pb-3">
-				{#each bio as [key, value]}<div><div class="text-xs text-slate-500">{key}</div><div class="font-semibold">{value}</div></div>{/each}
+		<article class="space-y-4 px-6 py-4 text-sm print:space-y-2 print:px-0 print:py-2 print:text-[10.5px]">
+			<div class="grid grid-cols-3 gap-x-4 gap-y-2 border-b border-slate-200 pb-3 print:grid-cols-4 print:gap-x-3 print:gap-y-1 print:pb-2">
+				{#each bio as [key, value]}<div><div class="text-xs text-slate-500 print:text-[9.5px]">{key}</div><div class="font-semibold">{value}</div></div>{/each}
 			</div>
 
-			<div class="text-xs text-slate-500">
+			<div class="text-xs text-slate-500 print:text-[10px]">
 				<p>{previous ? `Penilaian ${test.date}, dibandingkan ${previous.date}` : `Penilaian ${test.date}, belum ada pembanding`}</p>
 				<p class="flex flex-wrap gap-x-3">{#each parseScale(settings.scale) as s}<span>{s.value} = {s.label}</span>{/each}</p>
 				{#if previous}
 					<p class="mt-1 flex gap-4">
 						<span><i class="bg-brand mr-1 inline-block h-2 w-3"></i>Tetap</span>
 						<span><i class="mr-1 inline-block h-2 w-3 bg-[#1b9a5b]"></i>Naik</span>
-						<span><i class="border-club mr-1 inline-block h-2 w-3 border-2"></i>Turun</span>
+						<span><i class="mr-1 inline-block h-2 w-3 border-2 border-red-600"></i>Turun</span>
 					</p>
 				{/if}
 			</div>
 
-			<div class="print:columns-2 print:gap-8">
+			<div class="print:columns-2 print:gap-6">
 				{#each groups as [name, list] (name)}
 					<section class="mb-4 break-inside-avoid print:mb-2">
-						<h2 class="title border-brand flex justify-between border-b-2 pb-1 print:text-base"><span>{name}</span><span>{average(list)}</span></h2>
+						<h2 class="title border-brand flex justify-between border-b-2 pb-1 print:pb-0.5 print:text-sm">
+							<span>{name}</span>
+							<span class="text-club">{average(list)}</span>
+						</h2>
 						{#each list as row (row.key)}
-							<div class="flex items-center justify-between gap-3 border-b border-slate-100 py-1.5 print:py-1">
+							<div class="flex items-center justify-between gap-3 border-b border-slate-100 py-1.5 print:py-0.5">
 								<span>{row.score.name}</span>
 								{#if row.score.unit}
 									<span class="flex shrink-0 items-center gap-2">
 										{#if row.before}<span class="text-slate-500">{show(row.before)}</span>{/if}
 										<b>{show(row.score)}</b>
-										{#if row.status}<span class={['text-xs font-semibold', row.status.tone === 'up' ? 'text-[#14784a]' : row.status.tone === 'down' ? 'text-club' : 'text-slate-500']}>{row.status.text}</span>{/if}
+										{#if row.status}<span class={['text-xs font-semibold', row.status.tone === 'up' ? 'text-[#14784a]' : row.status.tone === 'down' ? 'text-red-600' : 'text-slate-500']}>{row.status.text}</span>{/if}
 									</span>
 								{:else}
 									<Blocks score={row.score} before={row.before} />
@@ -128,10 +131,14 @@
 				{/each}
 			</div>
 
-			{#if test.note}<div class="break-inside-avoid"><h3 class="title">Saran & pesan pelatih</h3><p class="whitespace-pre-wrap">{test.note}</p></div>{/if}
-			{#if test.focus}<div class="break-inside-avoid"><h3 class="title">Fokus periode berikutnya</h3><p class="whitespace-pre-wrap">{test.focus}</p></div>{/if}
+			{#if test.note || test.focus}
+				<div class="space-y-3 print:grid print:grid-cols-2 print:gap-6 print:space-y-0">
+					{#if test.note}<div class="break-inside-avoid"><h3 class="title print:text-sm">Saran & pesan pelatih</h3><p class="whitespace-pre-wrap">{test.note}</p></div>{/if}
+					{#if test.focus}<div class="break-inside-avoid"><h3 class="title print:text-sm">Fokus periode berikutnya</h3><p class="whitespace-pre-wrap">{test.focus}</p></div>{/if}
+				</div>
+			{/if}
 
-			<div class="break-inside-avoid pt-2 text-right print:pt-0">Pelatih,<div class="h-12 print:h-8"></div><b>{test.coach || '....................'}</b></div>
+			<div class="break-inside-avoid pt-2 text-right print:pt-1">Pelatih,<div class="h-12 print:h-6"></div><b>{test.coach || '....................'}</b></div>
 
 			<div class="flex gap-2 print:hidden">
 				<button class="btn border-club bg-club font-display flex-1 py-3 text-lg text-white" onclick={() => window.print()}>Cetak / simpan PDF</button>
