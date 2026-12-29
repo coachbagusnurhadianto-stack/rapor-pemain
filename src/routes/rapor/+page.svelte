@@ -47,6 +47,29 @@
 			: []
 	);
 	const show = (s) => (s ? `${s.x} ${s.unit}`.trim() : '');
+	const strengths = $derived.by(() => {
+		const scoredCategories = groups
+			.map(([name, list]) => {
+				const value = ratio(list.map((r) => r.score));
+				return value === null ? null : { name, value, avg: average(list) };
+			})
+			.filter(Boolean);
+		if (!scoredCategories.length) return null;
+
+		const maxCategoryValue = Math.max(...scoredCategories.map((c) => c.value));
+		const dominantCategories = scoredCategories.filter((c) => Math.abs(c.value - maxCategoryValue) < 0.001);
+
+		const scaledRows = rows.filter((r) => !r.score.unit && r.score.max > 0);
+		if (!scaledRows.length) return null;
+		const maxAspectRatio = Math.max(...scaledRows.map((r) => r.score.x / r.score.max));
+		const topAspects = scaledRows.filter((r) => Math.abs(r.score.x / r.score.max - maxAspectRatio) < 0.001);
+
+		return {
+			categories: dominantCategories,
+			aspects: topAspects.slice(0, 5),
+			extraCount: Math.max(0, topAspects.length - 5)
+		};
+	});
 </script>
 
 {#if !data.player}
@@ -105,6 +128,28 @@
 					</p>
 				{/if}
 			</div>
+
+			{#if strengths}
+				<section class="border-brand break-inside-avoid rounded-r-md border-l-4 bg-slate-50 px-3.5 py-2.5 print:px-3 print:py-1.5">
+					<div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+						<h2 class="title text-brand text-base print:text-xs">Kekuatan</h2>
+						<p class="text-xs text-slate-600 print:text-[10px]">
+							Dominan di
+							<b class="text-ink">{strengths.categories.map((c) => `${c.name} (${c.avg})`).join(', ')}</b>
+						</p>
+					</div>
+					<div class="mt-1.5 flex flex-wrap items-center gap-1.5 print:mt-1 print:gap-1">
+						{#each strengths.aspects as row (row.key)}
+							<span class="rounded border border-slate-200 bg-white px-2 py-0.5 text-xs font-medium text-ink print:px-1.5 print:py-0 print:text-[9.5px]">
+								{row.score.name} <b class="text-club tabular-nums">{row.score.x}</b>
+							</span>
+						{/each}
+						{#if strengths.extraCount > 0}
+							<span class="text-xs text-slate-500 print:text-[9.5px]">+{strengths.extraCount} aspek lainnya</span>
+						{/if}
+					</div>
+				</section>
+			{/if}
 
 			<div class="print:columns-2 print:gap-6">
 				{#each groups as [name, list] (name)}
