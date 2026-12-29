@@ -37,6 +37,7 @@ export const DEFAULTS = {
 	address: 'Cimanggis - Bojong Gede',
 	coach: '',
 	color: '#17356b',
+	accent: '#c4202e',
 	logo: '',
 	scale: '4=Baik Sekali\n3=Baik\n2=Rata-rata\n1=Kurang',
 	fields: 'Nama Panggilan\nTempat/Tgl. Lahir\nKelompok Umur\nPosisi\nTB (cm)\nBB (kg)\nKaki Dominan\nNomor Punggung',

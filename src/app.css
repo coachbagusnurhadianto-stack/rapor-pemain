@@ -7,7 +7,7 @@
 
 @theme inline {
 	--color-brand: var(--brand, #142a5c);
-	--color-club: #c4202e;
+	--color-club: var(--club, #c4202e);
 	--color-ink: #101828;
 	--font-sans: 'Barlow', system-ui, sans-serif;
 	--font-display: 'Barlow Condensed', 'Barlow', sans-serif;
@@ -34,7 +34,7 @@
 	@apply btn border-brand bg-brand text-white hover:border-brand hover:brightness-125;
 }
 @utility btn-danger {
-	@apply btn border-transparent text-club hover:border-club;
+	@apply btn border-transparent text-red-700 hover:border-red-600;
 }
 @utility title {
 	@apply font-display text-xl font-bold leading-tight;

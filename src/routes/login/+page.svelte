@@ -107,7 +107,7 @@
 					<div
 						id="login-error"
 						role="alert"
-						class="flex items-start gap-2.5 rounded-lg border border-club/25 bg-club/5 px-3.5 py-3 text-sm text-club"
+						class="flex items-start gap-2.5 rounded-lg border border-red-300 bg-red-50 px-3.5 py-3 text-sm text-red-700"
 					>
 						<svg class="mt-0.5 h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 							<circle cx="12" cy="12" r="10" />

@@ -18,6 +18,7 @@
 	let address = $state('');
 	let coachName = $state('');
 	let themeColor = $state('#17356b');
+	let accentColor = $state('#c4202e');
 	let scaleRows = $state([]);
 	let fieldRows = $state([]);
 	let logoError = $state('');
@@ -82,6 +83,7 @@
 		address = s.address;
 		coachName = s.coach;
 		themeColor = s.color;
+		accentColor = s.accent || '#c4202e';
 		scaleRows = toScaleRows(s.scale);
 		fieldRows = toFieldRows(s.fields);
 	});
@@ -309,7 +311,7 @@
 
 <div class="space-y-4 p-4">
 	{#if form?.error}
-		<p role="alert" class="card border-club/30 bg-club/5 text-sm text-club">{form.error}</p>
+		<p role="alert" class="card border-red-300 bg-red-50 text-sm text-red-700">{form.error}</p>
 	{/if}
 	{#if form?.message}
 		<p role="status" class="card border-emerald-300 bg-emerald-50 text-sm text-emerald-800">{form.message}</p>
@@ -348,13 +350,36 @@
 				Nama coach default
 				<input class="input" name="coach" bind:value={coachName} placeholder="Nama pelatih" />
 			</label>
-			<label class="label">
-				Warna tema
-				<div class="mt-1 flex items-center gap-3">
-					<input class="h-11 w-16 cursor-pointer rounded-md border border-slate-300 bg-white p-1" type="color" name="color" bind:value={themeColor} />
-					<span class="font-mono text-sm text-slate-600">{themeColor}</span>
+			<div class="space-y-2.5">
+				<div class="grid gap-3 sm:grid-cols-2">
+					<label class="label">
+						Warna utama
+						<div class="mt-1 flex items-center gap-3">
+							<input class="h-11 w-16 cursor-pointer rounded-md border border-slate-300 bg-white p-1" type="color" name="color" bind:value={themeColor} />
+							<span class="font-mono text-sm text-slate-600">{themeColor}</span>
+						</div>
+					</label>
+					<label class="label">
+						Warna aksen
+						<div class="mt-1 flex items-center gap-3">
+							<input class="h-11 w-16 cursor-pointer rounded-md border border-slate-300 bg-white p-1" type="color" name="accent" bind:value={accentColor} />
+							<span class="font-mono text-sm text-slate-600">{accentColor}</span>
+						</div>
+					</label>
 				</div>
-			</label>
+				<div
+					class="relative overflow-hidden rounded-lg px-4 py-3 text-white"
+					style:background-color={themeColor}
+				>
+					<div
+						class="pointer-events-none absolute -top-4 -right-5 h-[160%] w-10 rotate-[24deg]"
+						style:background-color={accentColor}
+						aria-hidden="true"
+					></div>
+					<p class="relative text-xs text-white/75">Pratinjau warna</p>
+					<p class="font-display relative text-xl leading-tight font-bold">{clubName || webName || 'Rapor Pemain'}</p>
+				</div>
+			</div>
 			<div class="space-y-1.5">
 				<label class="label" for="logo-input">Logo klub (PNG/JPG/WebP, maks. 300 KB)</label>
 				{#if s.logo}
@@ -372,7 +397,7 @@
 					onchange={handleLogoChange}
 				/>
 				{#if logoError}
-					<p role="alert" class="text-xs text-club">{logoError}</p>
+					<p role="alert" class="text-xs text-red-700">{logoError}</p>
 				{/if}
 			</div>
 		</div>
@@ -455,7 +480,7 @@
 		</div>
 
 		{#if generalError}
-			<p role="alert" class="rounded-md border border-club/25 bg-club/5 px-3 py-2.5 text-sm text-club">{generalError}</p>
+			<p role="alert" class="rounded-md border border-red-300 bg-red-50 px-3 py-2.5 text-sm text-red-700">{generalError}</p>
 		{/if}
 
 		<button type="submit" disabled={savingGeneral} class="btn-primary h-11 w-full sm:w-auto disabled:opacity-60">
@@ -594,7 +619,7 @@
 			<button type="button" class="btn w-full" onclick={addCategory}>+ Tambah kategori</button>
 
 			{#if templateError}
-				<p role="alert" class="rounded-md border border-club/25 bg-club/5 px-3 py-2.5 text-sm text-club">{templateError}</p>
+				<p role="alert" class="rounded-md border border-red-300 bg-red-50 px-3 py-2.5 text-sm text-red-700">{templateError}</p>
 			{/if}
 
 			<div class="flex flex-wrap items-center gap-2 pt-1">
@@ -633,7 +658,7 @@
 				<input class="input" type="file" name="file" accept=".json" required onchange={() => (restoreError = '')} />
 			</label>
 			{#if restoreError}
-				<p role="alert" class="text-xs text-club">{restoreError}</p>
+				<p role="alert" class="text-xs text-red-700">{restoreError}</p>
 			{/if}
 			<button type="submit" disabled={restoring} class="btn h-11 disabled:opacity-60">
 				{#if restoring}<Spinner /><span>Memulihkan...</span>{:else}Pulihkan{/if}

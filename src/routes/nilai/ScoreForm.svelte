@@ -81,7 +81,7 @@
 	<input type="hidden" name="values" value={JSON.stringify(values)} />
 
 	{#if formError}
-		<p role="alert" class="rounded-md border border-club/30 bg-club/5 px-3.5 py-2.5 text-sm text-club">{formError}</p>
+		<p role="alert" class="rounded-md border border-red-300 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{formError}</p>
 	{/if}
 
 	<div class={['grid grid-cols-2 gap-3', step !== 0 && 'hidden']}>

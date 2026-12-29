@@ -9,7 +9,7 @@
 
 <svelte:head><title>{data.settings.web}</title></svelte:head>
 
-<div style:--brand={data.settings.color}>
+<div style:--brand={data.settings.color} style:--club={data.settings.accent}>
 	{#if navigating.to}
 		<div
 			role="status"

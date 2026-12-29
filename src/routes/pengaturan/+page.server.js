@@ -17,6 +17,7 @@ export const actions = {
 			return fail(400, { error: 'Skala minimal 2 baris dengan angka unik dan keterangan.' });
 		}
 		if (/^#[0-9a-f]{6}$/i.test(text(f, 'color'))) settings.color = text(f, 'color');
+		if (/^#[0-9a-f]{6}$/i.test(text(f, 'accent'))) settings.accent = text(f, 'accent');
 		const logo = f.get('logo');
 		if (logo instanceof File && logo.size) {
 			if (!['image/png', 'image/jpeg', 'image/webp'].includes(logo.type) || logo.size > 300_000)

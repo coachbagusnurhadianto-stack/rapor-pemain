@@ -82,7 +82,7 @@
 	<button class="btn-primary" onclick={() => open(null)}>Tambah</button>
 </div>
 
-{#if formError || form?.error}<p role="alert" class="card border-club/30 bg-club/5 text-sm text-club">{formError || form?.error}</p>{/if}
+{#if formError || form?.error}<p role="alert" class="card border-red-300 bg-red-50 text-sm text-red-700">{formError || form?.error}</p>{/if}
 {#if form?.message}<p role="status" class="card border-emerald-300 bg-emerald-50 text-sm text-emerald-800">{form.message}</p>{/if}
 
 {#if panel === 'form'}
