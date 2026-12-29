@@ -156,38 +156,6 @@
 				{/if}
 			</div>
 
-			{#if attendance}
-				<section class="break-inside-avoid rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 print:px-3 print:py-1.5">
-					<div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-						<h2 class="title text-brand text-base print:text-xs">Kehadiran Latihan</h2>
-						{#if attendance.period}
-							<span class="text-xs text-slate-600 print:text-[10px]">{attendance.period}</span>
-						{/if}
-					</div>
-					<dl class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 print:mt-1 print:grid-cols-4 print:gap-1.5">
-						<div class="rounded border border-slate-200 bg-white px-2.5 py-1.5 print:px-2 print:py-1">
-							<dt class="text-[11px] text-slate-500 print:text-[9px]">Hadir</dt>
-							<dd class="font-semibold text-brand tabular-nums print:text-[10.5px]">
-								{attendance.present} dari {attendance.total}
-								{#if attendance.total > 0}<span class="text-xs font-normal text-slate-500 print:text-[9px]">({attendance.percent}%)</span>{/if}
-							</dd>
-						</div>
-						<div class="rounded border border-slate-200 bg-white px-2.5 py-1.5 print:px-2 print:py-1">
-							<dt class="text-[11px] text-slate-500 print:text-[9px]">Sakit</dt>
-							<dd class="font-semibold text-ink tabular-nums print:text-[10.5px]">{attendance.sick}</dd>
-						</div>
-						<div class="rounded border border-slate-200 bg-white px-2.5 py-1.5 print:px-2 print:py-1">
-							<dt class="text-[11px] text-slate-500 print:text-[9px]">Izin</dt>
-							<dd class="font-semibold text-ink tabular-nums print:text-[10.5px]">{attendance.permit}</dd>
-						</div>
-						<div class="rounded border border-slate-200 bg-white px-2.5 py-1.5 print:px-2 print:py-1">
-							<dt class="text-[11px] text-slate-500 print:text-[9px]">Tanpa Keterangan</dt>
-							<dd class="font-semibold text-ink tabular-nums print:text-[10.5px]">{attendance.absent}</dd>
-						</div>
-					</dl>
-				</section>
-			{/if}
-
 			{#if strengths}
 				<section class="border-brand break-inside-avoid rounded-r-md border-l-4 bg-slate-50 px-3.5 py-2.5 print:px-3 print:py-1.5">
 					<div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
@@ -234,6 +202,38 @@
 					</section>
 				{/each}
 			</div>
+
+			{#if attendance}
+				<section class="break-inside-avoid rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 print:px-3 print:py-1.5">
+					<div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+						<h2 class="title text-brand text-base print:text-xs">Kehadiran Latihan</h2>
+						{#if attendance.period}
+							<span class="text-xs text-slate-600 print:text-[10px]">{attendance.period}</span>
+						{/if}
+					</div>
+					<dl class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 print:mt-1 print:grid-cols-4 print:gap-1.5">
+						<div class="rounded border border-slate-200 bg-white px-2.5 py-1.5 print:px-2 print:py-1">
+							<dt class="text-[11px] text-slate-500 print:text-[9px]">Hadir</dt>
+							<dd class="font-semibold text-brand tabular-nums print:text-[10.5px]">
+								{attendance.present} dari {attendance.total}
+								{#if attendance.total > 0}<span class="text-xs font-normal text-slate-500 print:text-[9px]">({attendance.percent}%)</span>{/if}
+							</dd>
+						</div>
+						<div class="rounded border border-slate-200 bg-white px-2.5 py-1.5 print:px-2 print:py-1">
+							<dt class="text-[11px] text-slate-500 print:text-[9px]">Sakit</dt>
+							<dd class="font-semibold text-ink tabular-nums print:text-[10.5px]">{attendance.sick}</dd>
+						</div>
+						<div class="rounded border border-slate-200 bg-white px-2.5 py-1.5 print:px-2 print:py-1">
+							<dt class="text-[11px] text-slate-500 print:text-[9px]">Izin</dt>
+							<dd class="font-semibold text-ink tabular-nums print:text-[10.5px]">{attendance.permit}</dd>
+						</div>
+						<div class="rounded border border-slate-200 bg-white px-2.5 py-1.5 print:px-2 print:py-1">
+							<dt class="text-[11px] text-slate-500 print:text-[9px]">Tanpa Keterangan</dt>
+							<dd class="font-semibold text-ink tabular-nums print:text-[10.5px]">{attendance.absent}</dd>
+						</div>
+					</dl>
+				</section>
+			{/if}
 
 			{#if test.note || test.focus}
 				<div class="space-y-3 print:grid print:grid-cols-2 print:gap-6 print:space-y-0">
