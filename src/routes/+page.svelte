@@ -47,9 +47,22 @@
 		const text = String(formData.get('list') ?? '').trim();
 		const file = formData.get('file');
 		if (!text && (!(file instanceof File) || !file.size)) {
-			formError = 'Isi daftar pemain atau pilih file CSV terlebih dahulu.';
+			formError = 'Isi daftar pemain atau pilih file Excel (.xlsx) / CSV terlebih dahulu.';
 			cancel();
 			return;
+		}
+		if (file instanceof File && file.size) {
+			const name = file.name.toLowerCase();
+			if (!name.endsWith('.xlsx') && !name.endsWith('.csv') && !name.endsWith('.txt')) {
+				formError = 'Format file harus .xlsx, .csv, atau .txt.';
+				cancel();
+				return;
+			}
+			if (file.size > 5 * 1024 * 1024) {
+				formError = 'Ukuran file maksimal 5 MB.';
+				cancel();
+				return;
+			}
 		}
 		saving = true;
 		return async ({ result, update }) => {
@@ -108,9 +121,14 @@
 	{/key}
 {:else if panel === 'bulk'}
 	<form method="POST" action="?/bulk" enctype="multipart/form-data" novalidate {@attach enhance(submitBulk)} class="card space-y-3">
-		<p class="text-xs text-slate-500">Satu pemain per baris: Nama, {fields.join(', ')}. Pemisah koma, titik koma, atau tab.</p>
-		<textarea class="input" name="list" rows="5" placeholder="Budi Santoso, Budi, , U12, Striker" oninput={() => (formError = '')}></textarea>
-		<label class="label">Atau file CSV<input class="input" type="file" name="file" accept=".csv,.txt" onchange={() => (formError = '')} /></label>
+		<div class="flex flex-wrap items-center justify-between gap-2">
+			<p class="text-xs text-slate-500">Upload file Excel (.xlsx) atau CSV, atau tempel daftar satu pemain per baris.</p>
+			<a class="btn shrink-0 px-3 py-1.5 text-xs" href="/template-pemain" download data-sveltekit-reload>Unduh template Excel</a>
+		</div>
+		<label class="label">File Excel (.xlsx) atau CSV<input class="input" type="file" name="file" accept=".xlsx,.csv,.txt" onchange={() => (formError = '')} /></label>
+		<label class="label">Atau tempel daftar manual
+			<textarea class="input" name="list" rows="4" placeholder="Budi Santoso, Budi, , U12, Striker" oninput={() => (formError = '')}></textarea>
+		</label>
 		<label class="label">Cabang<select class="input" name="sport">{#each sports as s}<option>{s}</option>{/each}</select></label>
 		<button type="submit" disabled={saving} class="btn-primary disabled:opacity-60">
 			{#if saving}<Spinner /><span>Memasukkan...</span>{:else}Masukkan{/if}
