@@ -93,8 +93,7 @@
 
 		return {
 			categories: dominantCategories,
-			aspects: topAspects.slice(0, 5),
-			extraCount: Math.max(0, topAspects.length - 5)
+			aspects: topAspects
 		};
 	});
 </script>
@@ -182,7 +181,7 @@
 			</div>
 
 			{#if strengths}
-				<section class="border-brand break-inside-avoid rounded-r-md border-l-4 bg-slate-50 px-3.5 py-2.5 print:px-3 print:py-1.5">
+				<section class="break-inside-avoid rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 print:px-3 print:py-1.5">
 					<div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
 						<h2 class="title text-brand text-base print:text-xs">Kekuatan</h2>
 						<p class="text-xs text-slate-600 print:text-[10px]">
@@ -193,12 +192,9 @@
 					<div class="mt-1.5 flex flex-wrap items-center gap-1.5 print:mt-1 print:gap-1">
 						{#each strengths.aspects as row (row.key)}
 							<span class="rounded border border-slate-200 bg-white px-2 py-0.5 text-xs font-medium text-ink print:px-1.5 print:py-0 print:text-[9.5px]">
-								{row.score.name} <b class="text-club tabular-nums">{row.score.x}</b>
+								{row.score.name}
 							</span>
 						{/each}
-						{#if strengths.extraCount > 0}
-							<span class="text-xs text-slate-500 print:text-[9.5px]">+{strengths.extraCount} aspek lainnya</span>
-						{/if}
 					</div>
 				</section>
 			{/if}
