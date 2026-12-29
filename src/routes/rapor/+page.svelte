@@ -3,7 +3,7 @@
 	import PlayerSelect from '#lib/PlayerSelect.svelte';
 	import Blocks from '#lib/Blocks.svelte';
 	import Hero from '#lib/Hero.svelte';
-	import { bmi, change, compare, ratio, lines, parseScale, parseTemplate } from '#lib/core.js';
+	import { bmi, compare, ratio, lines, parseScale, parseTemplate } from '#lib/core.js';
 
 	let { data } = $props();
 
@@ -33,13 +33,10 @@
 		const value = ratio(list.map((r) => r.score));
 		return value === null ? '' : (value * (list.find((r) => !r.score.unit)?.score.max ?? top)).toFixed(1);
 	};
-	const delta = $derived(previous ? change(rows) : null);
-	const trend = $derived(
-		delta === null ? '' : Math.abs(delta) < 0.05 ? 'Stabil' : `${delta > 0 ? 'Naik' : 'Turun'} ${Math.abs(delta).toFixed(1)}`
-	);
 	const bio = $derived(
 		data.player
 			? [
+					['Nama Pemain', data.player.name],
 					['Cabang', data.player.sport],
 					...lines(settings.fields).map((f) => [f, data.player.data[f]]),
 					['IMT', bmi(data.player.data)]
@@ -104,22 +101,26 @@
 	{#if !test}
 		<Hero title={data.player.name}>Belum ada penilaian</Hero>
 	{:else}
-		<header class="bg-brand border-club relative overflow-hidden border-b-4 px-6 py-6 text-white print:px-5 print:py-3">
+		<header class="bg-brand border-club relative overflow-hidden border-b-4 px-6 py-5 text-center text-white print:px-5 print:py-3">
 			<div class="bg-club absolute -top-10 -right-8 h-[180%] w-16 rotate-[24deg] print:w-14" aria-hidden="true"></div>
-			<div class="relative">
-				<div class="mb-3 flex items-center gap-2 text-sm text-white/75 print:mb-1.5 print:text-xs">
-					{#if settings.logo}<img src={settings.logo} alt="Logo" class="h-10 w-10 object-contain print:h-8 print:w-8" />{/if}
-					<span>Rapor pemain {settings.club}<br />{settings.address}</span>
-				</div>
-				<h1 class="font-display max-w-[85%] text-5xl leading-[0.95] font-bold break-words print:text-4xl">{data.player.name}</h1>
-				{#if average(rows)}
-					<div class="mt-4 flex items-end gap-4 print:mt-2 print:gap-3">
-						<strong class="font-display text-8xl leading-[0.8] font-bold print:text-6xl">{average(rows)}</strong>
-						<p class="text-sm text-white/75 print:text-xs">
-							{#if trend}<span class="font-display block text-2xl font-bold text-white print:text-xl">{trend}</span>dari {previous.date}{:else}Rata-rata dari {top}{/if}
-						</p>
+			<div class="relative mx-auto max-w-md">
+				<div class="flex items-center justify-center gap-3">
+					{#if settings.logo}
+						<img src={settings.logo} alt="Logo" class="h-12 w-12 shrink-0 object-contain print:h-11 print:w-11" />
+					{/if}
+					<div class={settings.logo ? 'text-left' : 'text-center'}>
+						{#if settings.club}
+							<p class="font-display text-2xl leading-tight font-bold print:text-xl">{settings.club}</p>
+						{/if}
+						{#if settings.address}
+							<p class="text-xs text-white/80 print:text-[11px]">{settings.address}</p>
+						{/if}
 					</div>
-				{/if}
+				</div>
+				<div class="my-3 border-t border-white/20 print:my-2"></div>
+				<h1 class="font-display text-3xl leading-none font-bold tracking-wide print:text-2xl">
+					Rapor Perkembangan Pemain
+				</h1>
 			</div>
 		</header>
 	{/if}
