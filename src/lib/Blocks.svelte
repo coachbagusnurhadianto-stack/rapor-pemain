@@ -8,12 +8,16 @@
 			: i <= old ? 'border-2 border-red-600' : 'bg-slate-200';
 </script>
 
-<span class="flex shrink-0 items-center gap-2" aria-label="{score.x} dari {score.max}">
-	<span class="flex gap-[3px]" aria-hidden="true">
+<span class="flex shrink-0 items-center gap-2 print:gap-1" aria-label="{score.x} dari {score.max}">
+	<span class="flex gap-[3px] print:hidden" aria-hidden="true">
 		{#each { length: score.max }, i}
-			<i class={['block h-3 -skew-x-[18deg]', score.max > 5 ? 'w-2' : 'w-5 print:w-3', tone(i + 1)]}></i>
+			<i class={['block h-3 -skew-x-[18deg]', score.max > 5 ? 'w-2' : 'w-5', tone(i + 1)]}></i>
 		{/each}
 	</span>
-	<b class="font-display w-4 text-right text-lg leading-none print:text-sm">{score.x}</b>
-	<span class={['w-6 text-xs font-semibold', delta > 0 ? 'text-[#14784a]' : 'text-red-600']}>{delta > 0 ? `+${delta}` : delta || ''}</span>
+	<b class="font-display w-4 text-right text-lg leading-none tabular-nums print:w-auto print:text-sm">{score.x}</b>
+	{#if delta}
+		<span class={['w-6 text-xs font-semibold tabular-nums print:w-auto print:text-[10px]', delta > 0 ? 'text-[#14784a]' : 'text-red-600']}>{delta > 0 ? `+${delta}` : delta}</span>
+	{:else}
+		<span class="w-6 print:hidden" aria-hidden="true"></span>
+	{/if}
 </span>

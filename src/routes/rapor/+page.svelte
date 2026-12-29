@@ -148,7 +148,7 @@
 				<p>{previous ? `Penilaian ${test.date}, dibandingkan ${previous.date}` : `Penilaian ${test.date}, belum ada pembanding`}</p>
 				<p class="flex flex-wrap gap-x-3">{#each parseScale(settings.scale) as s}<span>{s.value} = {s.label}</span>{/each}</p>
 				{#if previous}
-					<p class="mt-1 flex gap-4">
+					<p class="mt-1 flex gap-4 print:hidden">
 						<span><i class="bg-brand mr-1 inline-block h-2 w-3"></i>Tetap</span>
 						<span><i class="mr-1 inline-block h-2 w-3 bg-[#1b9a5b]"></i>Naik</span>
 						<span><i class="mr-1 inline-block h-2 w-3 border-2 border-red-600"></i>Turun</span>
