@@ -19,7 +19,11 @@
 			</div>
 		</nav>
 	{/if}
-	<main class="mx-auto min-h-dvh max-w-xl bg-white pb-24 print:max-w-none print:pb-0">
+	<main
+		class={data.loggedIn
+			? 'mx-auto min-h-dvh max-w-xl bg-white pb-24 print:max-w-none print:pb-0'
+			: 'min-h-dvh'}
+	>
 		{@render children()}
 	</main>
 </div>
