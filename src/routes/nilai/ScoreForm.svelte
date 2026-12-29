@@ -1,6 +1,7 @@
 <script>
 	import { enhance } from '$app/forms';
 	import Hero from '#lib/Hero.svelte';
+	import Spinner from '#lib/Spinner.svelte';
 	import { parseScale, parseTemplate } from '#lib/core.js';
 
 	let { player, test, settings, today } = $props();
@@ -8,6 +9,8 @@
 	// Komponen dibuat ulang lewat {#key} saat pemain atau penilaian berganti
 	// svelte-ignore state_referenced_locally
 	let values = $state(Object.fromEntries(Object.entries(test?.scores ?? {}).map(([k, s]) => [k, s.x])));
+	let saving = $state(false);
+	let formError = $state('');
 
 	const scale = $derived(parseScale(settings.scale).reverse());
 	const categories = $derived(parseTemplate(settings.sports[player.sport]));
@@ -31,6 +34,36 @@
 		extra.push(name);
 		go(categories.filter((c) => !skipped.includes(c)).findIndex((c) => c.name === name));
 	};
+
+	const submitScore = ({ formData, cancel }) => {
+		formError = '';
+		const date = String(formData.get('date') ?? '');
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+			formError = 'Tanggal penilaian wajib diisi.';
+			go(0);
+			cancel();
+			return;
+		}
+		const entries = Object.entries(values).filter(([, v]) => v !== undefined && String(v).trim() !== '');
+		if (!entries.length) {
+			formError = 'Isi minimal satu aspek penilaian sebelum menyimpan.';
+			cancel();
+			return;
+		}
+		for (const [, v] of entries) {
+			const num = Number(String(v).replace(',', '.').trim());
+			if (!Number.isFinite(num)) {
+				formError = 'Pastikan semua nilai angka diisi dengan format angka yang benar.';
+				cancel();
+				return;
+			}
+		}
+		saving = true;
+		return async ({ update }) => {
+			saving = false;
+			await update({ reset: false });
+		};
+	};
 </script>
 
 <Hero {title}>
@@ -42,10 +75,14 @@
 	</div>
 </Hero>
 
-<form method="POST" action="?/save" {@attach enhance(() => ({ update }) => update({ reset: false }))} class="space-y-5 px-6 py-5">
+<form method="POST" action="?/save" novalidate {@attach enhance(submitScore)} class="space-y-5 px-6 py-5">
 	<input type="hidden" name="playerId" value={player.id} />
 	<input type="hidden" name="id" value={test?.id ?? ''} />
 	<input type="hidden" name="values" value={JSON.stringify(values)} />
+
+	{#if formError}
+		<p role="alert" class="rounded-md border border-club/30 bg-club/5 px-3.5 py-2.5 text-sm text-club">{formError}</p>
+	{/if}
 
 	<div class={['grid grid-cols-2 gap-3', step !== 0 && 'hidden']}>
 		<label class="label">Tanggal<input class="input" type="date" name="date" value={test?.date ?? today} /></label>
@@ -90,7 +127,9 @@
 		{#if current}
 			<button type="button" class="btn border-club bg-club font-display flex-1 py-3 text-lg text-white" onclick={() => go(step + 1)}>Lanjut ke {steps[step + 1]?.name.replace(/^Kemampuan /, '') ?? 'Catatan'}</button>
 		{:else}
-			<button class="btn border-club bg-club font-display flex-1 py-3 text-lg text-white">Simpan penilaian</button>
+			<button type="submit" disabled={saving} class="btn border-club bg-club font-display flex-1 py-3 text-lg text-white disabled:opacity-60">
+				{#if saving}<Spinner /><span>Menyimpan...</span>{:else}Simpan penilaian{/if}
+			</button>
 		{/if}
 	</div>
 </form>

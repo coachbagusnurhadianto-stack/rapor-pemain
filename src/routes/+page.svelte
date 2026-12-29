@@ -1,5 +1,6 @@
 <script>
 	import Hero from '#lib/Hero.svelte';
+	import Spinner from '#lib/Spinner.svelte';
 	import { enhance } from '$app/forms';
 	import { GROUPS, groupOf, initials, lines } from '#lib/core.js';
 
@@ -7,6 +8,9 @@
 	let search = $state('');
 	let editing = $state(null);
 	let panel = $state('');
+	let formError = $state('');
+	let saving = $state(false);
+	let deletingId = $state('');
 
 	const fields = $derived(lines(data.settings.fields));
 	const sports = $derived(Object.keys(data.settings.sports));
@@ -21,11 +25,49 @@
 	const open = (player) => {
 		editing = player;
 		panel = 'form';
+		formError = '';
 		window.scrollTo({ top: 0, behavior: 'smooth' });
 	};
-	const submit = () => async ({ result, update }) => {
-		await update({ reset: result.type === 'success' });
-		if (result.type === 'success') panel = '';
+	const submitPlayer = ({ formData, cancel }) => {
+		formError = '';
+		if (!String(formData.get('name') ?? '').trim()) {
+			formError = 'Nama lengkap wajib diisi.';
+			cancel();
+			return;
+		}
+		saving = true;
+		return async ({ result, update }) => {
+			saving = false;
+			await update({ reset: result.type === 'success' });
+			if (result.type === 'success') panel = '';
+		};
+	};
+	const submitBulk = ({ formData, cancel }) => {
+		formError = '';
+		const text = String(formData.get('list') ?? '').trim();
+		const file = formData.get('file');
+		if (!text && (!(file instanceof File) || !file.size)) {
+			formError = 'Isi daftar pemain atau pilih file CSV terlebih dahulu.';
+			cancel();
+			return;
+		}
+		saving = true;
+		return async ({ result, update }) => {
+			saving = false;
+			await update({ reset: result.type === 'success' });
+			if (result.type === 'success') panel = '';
+		};
+	};
+	const submitDelete = (player) => ({ cancel }) => {
+		if (!confirm(`Hapus ${player.name} beserta penilaiannya?`)) {
+			cancel();
+			return;
+		}
+		deletingId = player.id;
+		return async ({ update }) => {
+			deletingId = '';
+			await update();
+		};
 	};
 </script>
 
@@ -36,18 +78,18 @@
 <div class="space-y-4 p-4">
 <div class="flex gap-2">
 	<input class="input mt-0 min-w-0 flex-1" type="search" aria-label="Cari nama pemain" placeholder="Cari nama pemain" bind:value={search} />
-	<button class="btn" onclick={() => (panel = panel === 'bulk' ? '' : 'bulk')}>Import</button>
+	<button class="btn" onclick={() => { panel = panel === 'bulk' ? '' : 'bulk'; formError = ''; }}>Import</button>
 	<button class="btn-primary" onclick={() => open(null)}>Tambah</button>
 </div>
 
-{#if form?.error}<p class="card text-sm text-red-600">{form.error}</p>{/if}
-{#if form?.message}<p class="card text-sm text-emerald-700">{form.message}</p>{/if}
+{#if formError || form?.error}<p role="alert" class="card border-club/30 bg-club/5 text-sm text-club">{formError || form?.error}</p>{/if}
+{#if form?.message}<p role="status" class="card border-emerald-300 bg-emerald-50 text-sm text-emerald-800">{form.message}</p>{/if}
 
 {#if panel === 'form'}
 	{#key editing?.id}
-		<form method="POST" action="?/save" {@attach enhance(submit)} class="card grid gap-3 sm:grid-cols-2">
+		<form method="POST" action="?/save" novalidate {@attach enhance(submitPlayer)} class="card grid gap-3 sm:grid-cols-2">
 			<input type="hidden" name="id" value={editing?.id ?? ''} />
-			<label class="label">Nama Lengkap<input class="input" name="name" required value={editing?.name ?? ''} /></label>
+			<label class="label">Nama Lengkap <span class="text-club">*</span><input class="input" name="name" required value={editing?.name ?? ''} oninput={() => (formError = '')} /></label>
 			<label class="label">Cabang Olahraga
 				<select class="input" name="sport" value={editing?.sport ?? sports[0]}>
 					{#each sports as s}<option>{s}</option>{/each}
@@ -57,18 +99,22 @@
 				<label class="label">{field}<input class="input" name="field{i}" value={editing?.data[field] ?? ''} /></label>
 			{/each}
 			<div class="flex gap-2 sm:col-span-2">
-				<button class="btn-primary">Simpan</button>
-				<button type="button" class="btn" onclick={() => (panel = '')}>Batal</button>
+				<button type="submit" disabled={saving} class="btn-primary disabled:opacity-60">
+					{#if saving}<Spinner /><span>Menyimpan...</span>{:else}Simpan{/if}
+				</button>
+				<button type="button" class="btn" disabled={saving} onclick={() => (panel = '')}>Batal</button>
 			</div>
 		</form>
 	{/key}
 {:else if panel === 'bulk'}
-	<form method="POST" action="?/bulk" enctype="multipart/form-data" {@attach enhance(submit)} class="card space-y-3">
+	<form method="POST" action="?/bulk" enctype="multipart/form-data" novalidate {@attach enhance(submitBulk)} class="card space-y-3">
 		<p class="text-xs text-slate-500">Satu pemain per baris: Nama, {fields.join(', ')}. Pemisah koma, titik koma, atau tab.</p>
-		<textarea class="input" name="list" rows="5" placeholder="Budi Santoso, Budi, , U12, Striker"></textarea>
-		<label class="label">Atau file CSV<input class="input" type="file" name="file" accept=".csv,.txt" /></label>
+		<textarea class="input" name="list" rows="5" placeholder="Budi Santoso, Budi, , U12, Striker" oninput={() => (formError = '')}></textarea>
+		<label class="label">Atau file CSV<input class="input" type="file" name="file" accept=".csv,.txt" onchange={() => (formError = '')} /></label>
 		<label class="label">Cabang<select class="input" name="sport">{#each sports as s}<option>{s}</option>{/each}</select></label>
-		<button class="btn-primary">Masukkan</button>
+		<button type="submit" disabled={saving} class="btn-primary disabled:opacity-60">
+			{#if saving}<Spinner /><span>Memasukkan...</span>{:else}Masukkan{/if}
+		</button>
 	</form>
 {/if}
 
@@ -93,9 +139,11 @@
 					<a class="btn-primary" href="/nilai?p={p.id}">{p.assessed ? 'Nilai lagi' : 'Mulai nilai'}</a>
 					<a class="btn" href="/rapor?p={p.id}">Rapor</a>
 					<button class="btn ml-auto border-transparent px-2" onclick={() => open(p)}>Ubah</button>
-					<form method="POST" action="?/delete" {@attach enhance(({ cancel }) => { if (!confirm(`Hapus ${p.name} beserta penilaiannya?`)) cancel(); })}>
+					<form method="POST" action="?/delete" {@attach enhance(submitDelete(p))}>
 						<input type="hidden" name="id" value={p.id} />
-						<button class="btn-danger px-2">Hapus</button>
+						<button type="submit" disabled={deletingId === p.id} class="btn-danger px-2 disabled:opacity-60">
+							{#if deletingId === p.id}<Spinner /><span>Menghapus...</span>{:else}Hapus{/if}
+						</button>
 					</form>
 				</div>
 			</details>

@@ -1,11 +1,21 @@
 <script>
 	import { enhance } from '$app/forms';
+	import Spinner from '#lib/Spinner.svelte';
 
 	let { data, form } = $props();
 	let showPassword = $state(false);
 	let submitting = $state(false);
+	let password = $state('');
+	let clientError = $state('');
+	const errorMessage = $derived(clientError || form?.error || '');
 
-	const submitEnhance = () => {
+	const submitEnhance = ({ cancel }) => {
+		clientError = '';
+		if (!password.trim()) {
+			clientError = 'Password wajib diisi.';
+			cancel();
+			return;
+		}
 		submitting = true;
 		return async ({ update }) => {
 			submitting = false;
@@ -46,7 +56,7 @@
 		</header>
 
 		<section class="flex flex-1 flex-col justify-between px-6 py-8 pb-[max(2rem,env(safe-area-inset-bottom))] sm:flex-none sm:p-8 md:col-span-7 md:justify-center md:p-10">
-			<form method="POST" {@attach enhance(submitEnhance)} class="w-full space-y-6">
+			<form method="POST" novalidate {@attach enhance(submitEnhance)} class="w-full space-y-6">
 				<div class="space-y-1">
 					<h2 class="text-xl font-semibold text-ink">Masuk sebagai coach</h2>
 					<p class="text-sm text-slate-600">Masukkan password admin untuk membuka dasbor.</p>
@@ -60,11 +70,13 @@
 							name="password"
 							type={showPassword ? 'text' : 'password'}
 							required
+							bind:value={password}
+							oninput={() => (clientError = '')}
 							autocomplete="current-password"
 							enterkeyhint="go"
 							placeholder="Masukkan password"
-							aria-invalid={form?.error ? 'true' : undefined}
-							aria-describedby={form?.error ? 'login-error' : undefined}
+							aria-invalid={errorMessage ? 'true' : undefined}
+							aria-describedby={errorMessage ? 'login-error' : undefined}
 							class="block h-12 w-full rounded-lg border border-slate-300 bg-white pr-12 pl-3.5 text-base text-ink transition-colors placeholder:text-slate-400 focus:border-brand"
 						/>
 						<button
@@ -91,7 +103,7 @@
 					</div>
 				</div>
 
-				{#if form?.error}
+				{#if errorMessage}
 					<div
 						id="login-error"
 						role="alert"
@@ -102,16 +114,16 @@
 							<line x1="12" x2="12" y1="8" y2="12" />
 							<line x1="12" x2="12.01" y1="16" y2="16" />
 						</svg>
-						<span>{form.error}</span>
+						<span>{errorMessage}</span>
 					</div>
 				{/if}
 
 				<button
 					type="submit"
 					disabled={submitting}
-					class="inline-flex h-12 w-full cursor-pointer items-center justify-center rounded-lg bg-brand px-4 text-base font-semibold text-white transition-colors hover:brightness-115 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+					class="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-brand px-4 text-base font-semibold text-white transition-colors hover:brightness-115 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
 				>
-					{submitting ? 'Memeriksa...' : 'Masuk'}
+					{#if submitting}<Spinner /><span>Memeriksa...</span>{:else}Masuk{/if}
 				</button>
 			</form>
 

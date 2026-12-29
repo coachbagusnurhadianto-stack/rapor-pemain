@@ -1,9 +1,23 @@
 <script>
 	import { enhance } from '$app/forms';
+	import Spinner from '#lib/Spinner.svelte';
 	import ScoreForm from './ScoreForm.svelte';
 
 	let { data, form } = $props();
+	let deletingId = $state('');
 	const test = $derived(data.tests.find((t) => t.id === data.editId));
+
+	const submitDelete = (id) => ({ cancel }) => {
+		if (!confirm('Hapus penilaian ini?')) {
+			cancel();
+			return;
+		}
+		deletingId = id;
+		return async ({ update }) => {
+			deletingId = '';
+			await update();
+		};
+	};
 </script>
 
 {#if !data.player}
@@ -23,9 +37,11 @@
 					<span>{t.date}</span>
 					<div class="flex gap-2">
 						<a class="btn" href="/nilai?p={data.player.id}&t={t.id}">Ubah</a>
-						<form method="POST" action="?/delete" {@attach enhance(({ cancel }) => { if (!confirm('Hapus penilaian ini?')) cancel(); })}>
+						<form method="POST" action="?/delete" {@attach enhance(submitDelete(t.id))}>
 							<input type="hidden" name="id" value={t.id} />
-							<button class="btn-danger">Hapus</button>
+							<button type="submit" disabled={deletingId === t.id} class="btn-danger disabled:opacity-60">
+								{#if deletingId === t.id}<Spinner /><span>Menghapus...</span>{:else}Hapus{/if}
+							</button>
 						</form>
 					</div>
 				</div>

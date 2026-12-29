@@ -1,15 +1,24 @@
 <script>
 	import '../app.css';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 
 	let { data, children } = $props();
-	const menu = [['/', 'Skuad'], ['/rapor', 'Rapor'], ['/pengaturan', 'Atur']];
+	const menu = [['/', 'Skuad'], ['/rapor', 'Rapor'], ['/pengaturan', 'Settings']];
 	const current = $derived(page.url.pathname === '/nilai' ? '/' : page.url.pathname);
 </script>
 
 <svelte:head><title>{data.settings.web}</title></svelte:head>
 
 <div style:--brand={data.settings.color}>
+	{#if navigating.to}
+		<div
+			role="status"
+			aria-label="Memuat halaman"
+			class="fixed inset-x-0 top-0 z-50 h-1 overflow-hidden bg-brand/20 print:hidden"
+		>
+			<div class="h-full w-1/2 animate-pulse bg-club"></div>
+		</div>
+	{/if}
 	{#if data.loggedIn}
 		<nav class="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] print:hidden">
 			<div class="mx-auto grid max-w-xl grid-cols-3">

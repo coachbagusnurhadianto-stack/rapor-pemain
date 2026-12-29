@@ -1,73 +1,643 @@
 <script>
 	import { enhance } from '$app/forms';
 	import Hero from '#lib/Hero.svelte';
+	import Spinner from '#lib/Spinner.svelte';
+	import { lines, parseScale, parseTemplate } from '#lib/core.js';
 
 	let { data, form } = $props();
 	const s = $derived(data.settings);
 	const names = $derived(Object.keys(s.sports));
+
 	let chosen = $state('');
 	let adding = $state(false);
 	const sport = $derived(names.includes(chosen) ? chosen : names[0]);
 
-	const keep = () => async ({ update }) => update({ reset: false });
+	// Structured state for general settings
+	let webName = $state('');
+	let clubName = $state('');
+	let address = $state('');
+	let coachName = $state('');
+	let themeColor = $state('#17356b');
+	let scaleRows = $state([]);
+	let fieldRows = $state([]);
+	let logoError = $state('');
+	let generalError = $state('');
+	let savingGeneral = $state(false);
+
+	// Structured state for sport template builder
+	let newSportName = $state('');
+	let categories = $state([]);
+	let templateError = $state('');
+	let savingTemplate = $state(false);
+	let deletingSport = $state(false);
+
+	// Restore state
+	let restoreError = $state('');
+	let restoring = $state(false);
+
+	let nextId = 1;
+	const uid = () => nextId++;
+
+	const toScaleRows = (raw) => {
+		const parsed = parseScale(raw);
+		return (parsed.length ? parsed : [{ value: 4, label: 'Baik Sekali' }, { value: 1, label: 'Kurang' }]).map(
+			(item) => ({ id: uid(), value: String(item.value), label: item.label })
+		);
+	};
+
+	const toFieldRows = (raw) =>
+		lines(raw).map((name) => ({ id: uid(), name }));
+
+	const toCategoryRows = (raw) => {
+		const parsed = parseTemplate(raw);
+		if (!parsed.length) {
+			return [
+				{
+					id: uid(),
+					name: 'Kemampuan Teknik',
+					optional: false,
+					items: [{ id: uid(), name: '', mode: 'scale', unit: '', low: false }]
+				}
+			];
+		}
+		return parsed.map((cat) => ({
+			id: uid(),
+			name: cat.name,
+			optional: cat.optional,
+			items: cat.items.length
+				? cat.items.map((item) => ({
+						id: uid(),
+						name: item.name,
+						mode: item.unit ? 'unit' : 'scale',
+						unit: item.unit,
+						low: item.low
+					}))
+				: [{ id: uid(), name: '', mode: 'scale', unit: '', low: false }]
+		}));
+	};
+
+	$effect(() => {
+		webName = s.web;
+		clubName = s.club;
+		address = s.address;
+		coachName = s.coach;
+		themeColor = s.color;
+		scaleRows = toScaleRows(s.scale);
+		fieldRows = toFieldRows(s.fields);
+	});
+
+	$effect(() => {
+		if (adding) {
+			newSportName = '';
+			categories = toCategoryRows('');
+		} else {
+			categories = toCategoryRows(s.sports[sport] ?? '');
+		}
+		templateError = '';
+	});
+
+	const serializedScale = $derived(
+		scaleRows
+			.map((row) => ({ value: String(row.value).trim(), label: row.label.trim() }))
+			.filter((row) => row.value !== '' && row.label !== '')
+			.map((row) => `${row.value}=${row.label}`)
+			.join('\n')
+	);
+
+	const serializedFields = $derived(
+		fieldRows
+			.map((row) => row.name.trim())
+			.filter(Boolean)
+			.join('\n')
+	);
+
+	const serializedTemplate = $derived(
+		categories
+			.map((cat) => {
+				const catName = cat.name.trim();
+				const validItems = cat.items
+					.map((item) => {
+						const itemName = item.name.trim();
+						if (!itemName) return '';
+						if (item.mode === 'unit') {
+							const unit = item.unit.trim();
+							return `${itemName} | ${unit}${item.low ? ' | rendah' : ''}`;
+						}
+						return itemName;
+					})
+					.filter(Boolean);
+				if (!catName || !validItems.length) return '';
+				const header = `# ${catName}${cat.optional ? ' (opsional)' : ''}`;
+				return [header, ...validItems].join('\n');
+			})
+			.filter(Boolean)
+			.join('\n')
+	);
+
+	function handleLogoChange(event) {
+		logoError = '';
+		const file = event.currentTarget.files?.[0];
+		if (!file) return;
+		if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+			logoError = 'Format logo harus PNG, JPG, atau WebP.';
+			event.currentTarget.value = '';
+			return;
+		}
+		if (file.size > 300_000) {
+			logoError = 'Ukuran logo maksimal 300 KB.';
+			event.currentTarget.value = '';
+		}
+	}
+
+	function validateGeneral() {
+		if (!webName.trim()) return 'Nama web wajib diisi.';
+		if (logoError) return logoError;
+		const validScales = scaleRows.filter((row) => String(row.value).trim() !== '' || row.label.trim() !== '');
+		if (validScales.length < 2) return 'Skala nilai minimal 2 baris.';
+		const seen = new Set();
+		for (const row of validScales) {
+			const num = Number(row.value);
+			if (!Number.isFinite(num) || String(row.value).trim() === '') return 'Setiap angka skala harus valid.';
+			if (!row.label.trim()) return 'Setiap baris skala harus memiliki keterangan.';
+			if (seen.has(num)) return `Angka skala ${num} tidak boleh duplikat.`;
+			seen.add(num);
+		}
+		const cleanFields = fieldRows.map((row) => row.name.trim()).filter(Boolean);
+		if (new Set(cleanFields.map((f) => f.toLowerCase())).size !== cleanFields.length) {
+			return 'Nama kolom data pemain tidak boleh duplikat.';
+		}
+		return '';
+	}
+
+	function validateTemplate() {
+		const targetSport = adding ? newSportName.trim() : sport;
+		if (!targetSport) return 'Nama cabang wajib diisi.';
+		if (adding && names.some((n) => n.toLowerCase() === targetSport.toLowerCase())) {
+			return 'Nama cabang sudah ada.';
+		}
+		if (!categories.length) return 'Tambahkan minimal 1 kategori penilaian.';
+		for (const cat of categories) {
+			if (!cat.name.trim()) return 'Semua nama kategori wajib diisi.';
+			if (!cat.items.length) return `Kategori "${cat.name.trim()}" butuh minimal 1 aspek.`;
+			for (const item of cat.items) {
+				if (!item.name.trim()) return `Isi semua nama aspek di kategori "${cat.name.trim()}".`;
+				if (item.mode === 'unit' && !item.unit.trim()) {
+					return `Satuan wajib diisi untuk aspek "${item.name.trim()}".`;
+				}
+			}
+		}
+		return '';
+	}
+
+	const submitGeneral = ({ cancel }) => {
+		generalError = validateGeneral();
+		if (generalError) {
+			cancel();
+			return;
+		}
+		savingGeneral = true;
+		return async ({ update }) => {
+			savingGeneral = false;
+			await update({ reset: false });
+		};
+	};
+
+	const submitTemplate = ({ cancel }) => {
+		templateError = validateTemplate();
+		if (templateError) {
+			cancel();
+			return;
+		}
+		savingTemplate = true;
+		return async ({ result, update }) => {
+			savingTemplate = false;
+			if (result.type === 'success' && adding) {
+				chosen = newSportName.trim();
+				adding = false;
+			}
+			await update({ reset: false });
+		};
+	};
+
+	const submitDeleteSport = ({ cancel }) => {
+		if (!confirm(`Hapus cabang ${sport}?`)) {
+			cancel();
+			return;
+		}
+		deletingSport = true;
+		return async ({ update }) => {
+			deletingSport = false;
+			await update({ reset: false });
+		};
+	};
+
+	const submitRestore = ({ formData, cancel }) => {
+		restoreError = '';
+		const file = formData.get('file');
+		if (!(file instanceof File) || !file.size) {
+			restoreError = 'Pilih file backup JSON terlebih dahulu.';
+			cancel();
+			return;
+		}
+		if (!file.name.toLowerCase().endsWith('.json')) {
+			restoreError = 'File backup harus berformat .json.';
+			cancel();
+			return;
+		}
+		if (!confirm('Timpa semua data dengan isi file ini?')) {
+			cancel();
+			return;
+		}
+		restoring = true;
+		return async ({ update }) => {
+			restoring = false;
+			await update();
+		};
+	};
+
+	const addScaleRow = () => {
+		scaleRows = [...scaleRows, { id: uid(), value: '', label: '' }];
+	};
+	const removeScaleRow = (id) => {
+		if (scaleRows.length <= 2) return;
+		scaleRows = scaleRows.filter((row) => row.id !== id);
+	};
+
+	const addFieldRow = () => {
+		fieldRows = [...fieldRows, { id: uid(), name: '' }];
+	};
+	const removeFieldRow = (id) => {
+		fieldRows = fieldRows.filter((row) => row.id !== id);
+	};
+
+	const addCategory = () => {
+		categories = [
+			...categories,
+			{
+				id: uid(),
+				name: '',
+				optional: false,
+				items: [{ id: uid(), name: '', mode: 'scale', unit: '', low: false }]
+			}
+		];
+	};
+	const removeCategory = (id) => {
+		if (categories.length <= 1) return;
+		categories = categories.filter((cat) => cat.id !== id);
+	};
+	const addAspect = (catId) => {
+		categories = categories.map((cat) =>
+			cat.id === catId
+				? { ...cat, items: [...cat.items, { id: uid(), name: '', mode: 'scale', unit: '', low: false }] }
+				: cat
+		);
+	};
+	const removeAspect = (catId, itemId) => {
+		categories = categories.map((cat) =>
+			cat.id === catId && cat.items.length > 1
+				? { ...cat, items: cat.items.filter((item) => item.id !== itemId) }
+				: cat
+		);
+	};
 </script>
 
-<Hero title="Atur">Identitas, skala, form, dan backup</Hero>
+<svelte:head>
+	<title>Settings — {s.web}</title>
+</svelte:head>
+
+<Hero title="Settings">Identitas klub, skala nilai, form penilaian, dan backup</Hero>
 
 <div class="space-y-4 p-4">
+	{#if form?.error}
+		<p role="alert" class="card border-club/30 bg-club/5 text-sm text-club">{form.error}</p>
+	{/if}
+	{#if form?.message}
+		<p role="status" class="card border-emerald-300 bg-emerald-50 text-sm text-emerald-800">{form.message}</p>
+	{/if}
 
-{#if form?.error}<p class="card text-sm text-red-600">{form.error}</p>{/if}
-{#if form?.message}<p class="card text-sm text-emerald-700">{form.message}</p>{/if}
+	<form
+		method="POST"
+		action="?/general"
+		enctype="multipart/form-data"
+		novalidate
+		{@attach enhance(submitGeneral)}
+		class="card space-y-5"
+	>
+		<input type="hidden" name="scale" value={serializedScale} />
+		<input type="hidden" name="fields" value={serializedFields} />
 
-<form method="POST" action="?/general" enctype="multipart/form-data" {@attach enhance(keep)} class="card space-y-3">
-	<h2 class="title">Identitas & penilaian</h2>
-	<label class="label">Nama web<input class="input" name="web" required value={s.web} /></label>
-	<label class="label">Nama SSB<input class="input" name="club" value={s.club} /></label>
-	<label class="label">Alamat<input class="input" name="address" value={s.address} /></label>
-	<label class="label">Nama coach<input class="input" name="coach" value={s.coach} /></label>
-	<label class="label">Warna tema<input class="input h-11" type="color" name="color" value={s.color} /></label>
-	<label class="label">Logo (maks. 300 KB)<input class="input" type="file" name="logo" accept="image/png,image/jpeg,image/webp" /></label>
-	<label class="label">Skala nilai (angka=label)<textarea class="input" name="scale" rows="4" value={s.scale}></textarea></label>
-	<label class="label">Field data pemain, satu per baris<textarea class="input" name="fields" rows="7" value={s.fields}></textarea></label>
-	<button class="btn-primary">Simpan</button>
-</form>
+		<div>
+			<h2 class="title">Identitas & penilaian</h2>
+			<p class="mt-0.5 text-xs text-slate-500">Atur nama aplikasi, identitas klub, skala nilai, dan kolom profil pemain.</p>
+		</div>
 
-<section class="card space-y-3">
-	<h2 class="title">Form per cabang</h2>
-	<div class="flex gap-2">
-		<select class="input mt-0" value={sport} onchange={(e) => { chosen = e.currentTarget.value; adding = false; }}>
-			{#each names as n}<option>{n}</option>{/each}
-		</select>
-		<button type="button" class="btn shrink-0" onclick={() => (adding = !adding)}>{adding ? 'Batal' : '+ Cabang'}</button>
-	</div>
-	{#key `${sport}/${adding}`}
-		<form method="POST" action="?/template" {@attach enhance(keep)} class="space-y-3">
+		<div class="space-y-3">
+			<label class="label">
+				Nama web <span class="text-club">*</span>
+				<input class="input" name="web" required bind:value={webName} placeholder="Rapor Pemain" />
+			</label>
+			<label class="label">
+				Nama SSB / klub
+				<input class="input" name="club" bind:value={clubName} placeholder="SSB Putra Mandiri" />
+			</label>
+			<label class="label">
+				Alamat
+				<input class="input" name="address" bind:value={address} placeholder="Alamat lapangan atau sekretariat" />
+			</label>
+			<label class="label">
+				Nama coach default
+				<input class="input" name="coach" bind:value={coachName} placeholder="Nama pelatih" />
+			</label>
+			<label class="label">
+				Warna tema
+				<div class="mt-1 flex items-center gap-3">
+					<input class="h-11 w-16 cursor-pointer rounded-md border border-slate-300 bg-white p-1" type="color" name="color" bind:value={themeColor} />
+					<span class="font-mono text-sm text-slate-600">{themeColor}</span>
+				</div>
+			</label>
+			<div class="space-y-1.5">
+				<label class="label" for="logo-input">Logo klub (PNG/JPG/WebP, maks. 300 KB)</label>
+				{#if s.logo}
+					<div class="flex items-center gap-3 rounded-md border border-slate-200 bg-slate-50 p-2">
+						<img src={s.logo} alt="Logo saat ini" class="h-10 w-10 object-contain" />
+						<span class="text-xs text-slate-600">Logo terpasang. Pilih file baru untuk mengganti.</span>
+					</div>
+				{/if}
+				<input
+					id="logo-input"
+					class="input"
+					type="file"
+					name="logo"
+					accept="image/png,image/jpeg,image/webp"
+					onchange={handleLogoChange}
+				/>
+				{#if logoError}
+					<p role="alert" class="text-xs text-club">{logoError}</p>
+				{/if}
+			</div>
+		</div>
+
+		<div class="space-y-2.5 border-t border-slate-200 pt-4">
+			<div class="flex items-center justify-between gap-2">
+				<div>
+					<p class="text-sm font-semibold text-ink">Skala nilai</p>
+					<p class="text-xs text-slate-500">Minimal 2 tingkatan nilai untuk penilaian aspek.</p>
+				</div>
+				<button type="button" class="btn shrink-0 px-3 py-1.5 text-xs" onclick={addScaleRow}>+ Skala</button>
+			</div>
+
+			<div class="space-y-2">
+				{#each scaleRows as row (row.id)}
+					<div class="flex items-center gap-2">
+						<input
+							type="number"
+							inputmode="numeric"
+							aria-label="Angka nilai"
+							placeholder="Angka"
+							bind:value={row.value}
+							class="input mt-0 w-20 shrink-0 text-center tabular-nums"
+						/>
+						<input
+							type="text"
+							aria-label="Keterangan nilai"
+							placeholder="Keterangan, mis. Baik Sekali"
+							bind:value={row.label}
+							class="input mt-0 min-w-0 flex-1"
+						/>
+						<button
+							type="button"
+							aria-label="Hapus baris skala"
+							disabled={scaleRows.length <= 2}
+							onclick={() => removeScaleRow(row.id)}
+							class="btn h-11 w-10 shrink-0 px-0 text-slate-500 hover:border-club hover:text-club disabled:cursor-not-allowed disabled:opacity-35"
+						>
+							×
+						</button>
+					</div>
+				{/each}
+			</div>
+		</div>
+
+		<div class="space-y-2.5 border-t border-slate-200 pt-4">
+			<div class="flex items-center justify-between gap-2">
+				<div>
+					<p class="text-sm font-semibold text-ink">Kolom data pemain</p>
+					<p class="text-xs text-slate-500">Data tambahan yang muncul saat menambah atau mengubah pemain.</p>
+				</div>
+				<button type="button" class="btn shrink-0 px-3 py-1.5 text-xs" onclick={addFieldRow}>+ Kolom</button>
+			</div>
+
+			<div class="space-y-2">
+				{#each fieldRows as row (row.id)}
+					<div class="flex items-center gap-2">
+						<input
+							type="text"
+							aria-label="Nama kolom data pemain"
+							placeholder="Contoh: Posisi, TB (cm), Kaki Dominan"
+							bind:value={row.name}
+							class="input mt-0 min-w-0 flex-1"
+						/>
+						<button
+							type="button"
+							aria-label="Hapus kolom data pemain"
+							onclick={() => removeFieldRow(row.id)}
+							class="btn h-11 w-10 shrink-0 px-0 text-slate-500 hover:border-club hover:text-club"
+						>
+							×
+						</button>
+					</div>
+				{:else}
+					<p class="rounded-md border border-dashed border-slate-300 px-3 py-2 text-xs text-slate-500">
+						Belum ada kolom tambahan. Ketuk "+ Kolom" untuk menambahkan.
+					</p>
+				{/each}
+			</div>
+		</div>
+
+		{#if generalError}
+			<p role="alert" class="rounded-md border border-club/25 bg-club/5 px-3 py-2.5 text-sm text-club">{generalError}</p>
+		{/if}
+
+		<button type="submit" disabled={savingGeneral} class="btn-primary h-11 w-full sm:w-auto disabled:opacity-60">
+			{#if savingGeneral}<Spinner /><span>Menyimpan...</span>{:else}Simpan pengaturan{/if}
+		</button>
+	</form>
+
+	<section class="card space-y-4">
+		<div>
+			<h2 class="title">Form penilaian per cabang</h2>
+			<p class="mt-0.5 text-xs text-slate-500">Susun kategori dan aspek penilaian tanpa menulis kode atau simbol.</p>
+		</div>
+
+		<div class="flex gap-2">
+			<select
+				class="input mt-0 min-w-0 flex-1"
+				aria-label="Pilih cabang olahraga"
+				value={sport}
+				onchange={(e) => {
+					chosen = e.currentTarget.value;
+					adding = false;
+				}}
+			>
+				{#each names as n}<option>{n}</option>{/each}
+			</select>
+			<button type="button" class="btn shrink-0" onclick={() => (adding = !adding)}>
+				{adding ? 'Batal' : '+ Cabang'}
+			</button>
+		</div>
+
+		<form method="POST" action="?/template" novalidate {@attach enhance(submitTemplate)} class="space-y-4">
+			<input type="hidden" name="template" value={serializedTemplate} />
 			{#if adding}
-				<label class="label">Nama cabang<input class="input" name="sport" required /></label>
+				<label class="label">
+					Nama cabang baru <span class="text-club">*</span>
+					<input class="input" name="sport" required bind:value={newSportName} placeholder="Contoh: Futsal" />
+				</label>
 			{:else}
 				<input type="hidden" name="sport" value={sport} />
 			{/if}
-			<label class="label"># Kategori (opsional). Aspek ukuran: Sprint 20m | dtk | rendah
-				<textarea class="input font-mono" name="template" rows="14" required value={adding ? '# Teknik\n' : s.sports[sport]}></textarea>
-			</label>
-			<button class="btn-primary">Simpan form</button>
-		</form>
-	{/key}
-	{#if !adding && names.length > 1}
-		<form method="POST" action="?/deleteSport" {@attach enhance(({ cancel }) => { if (!confirm(`Hapus cabang ${sport}?`)) cancel(); })}>
-			<input type="hidden" name="sport" value={sport} />
-			<button class="btn-danger">Hapus cabang</button>
-		</form>
-	{/if}
-</section>
 
-<section class="card space-y-3">
-	<h2 class="title">Backup</h2>
-	<a class="btn" href="/backup" download data-sveltekit-reload>Unduh JSON</a>
-	<form method="POST" action="?/restore" enctype="multipart/form-data"
-		{@attach enhance(({ cancel }) => { if (!confirm('Timpa semua data dengan isi file ini?')) cancel(); })} class="space-y-3">
-		<label class="label">Pulihkan dari JSON<input class="input" type="file" name="file" accept=".json" required /></label>
-		<button class="btn">Pulihkan</button>
-	</form>
-</section>
+			<div class="space-y-3">
+				{#each categories as cat, cIndex (cat.id)}
+					<div class="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+						<div class="flex items-start gap-2">
+							<label class="label min-w-0 flex-1">
+								Kategori {cIndex + 1}
+								<input
+									type="text"
+									class="input"
+									placeholder="Contoh: Kemampuan Teknik"
+									bind:value={cat.name}
+								/>
+							</label>
+							<button
+								type="button"
+								disabled={categories.length <= 1}
+								onclick={() => removeCategory(cat.id)}
+								class="btn mt-6 h-11 shrink-0 px-3 text-xs text-slate-600 hover:border-club hover:text-club disabled:cursor-not-allowed disabled:opacity-35"
+							>
+								Hapus
+							</button>
+						</div>
+
+						<label class="flex cursor-pointer items-center gap-2 text-xs text-slate-600">
+							<input type="checkbox" class="h-4 w-4 accent-brand" bind:checked={cat.optional} />
+							<span>Kategori opsional (misalnya khusus Penjaga Gawang)</span>
+						</label>
+
+						<div class="space-y-2.5 border-t border-slate-200/80 pt-2.5">
+							<p class="text-xs font-medium text-slate-600">Aspek penilaian</p>
+							{#each cat.items as item (item.id)}
+								<div class="space-y-2 rounded-md border border-slate-200 bg-white p-2.5">
+									<div class="flex items-center gap-2">
+										<input
+											type="text"
+											aria-label="Nama aspek"
+											placeholder="Nama aspek, mis. Menggiring bola"
+											bind:value={item.name}
+											class="input mt-0 min-w-0 flex-1"
+										/>
+										<button
+											type="button"
+											aria-label="Hapus aspek"
+											disabled={cat.items.length <= 1}
+											onclick={() => removeAspect(cat.id, item.id)}
+											class="btn h-11 w-10 shrink-0 px-0 text-slate-500 hover:border-club hover:text-club disabled:cursor-not-allowed disabled:opacity-35"
+										>
+											×
+										</button>
+									</div>
+
+									<div class="grid gap-2 sm:grid-cols-3">
+										<label class="label text-xs">
+											Jenis nilai
+											<select class="input py-2 text-sm" bind:value={item.mode}>
+												<option value="scale">Skala nilai</option>
+												<option value="unit">Angka & satuan</option>
+											</select>
+										</label>
+
+										{#if item.mode === 'unit'}
+											<label class="label text-xs">
+												Satuan
+												<input
+													type="text"
+													class="input py-2 text-sm"
+													placeholder="dtk, cm, kali"
+													bind:value={item.unit}
+												/>
+											</label>
+											<label class="label text-xs">
+												Nilai terbaik
+												<select
+													class="input py-2 text-sm"
+													value={item.low ? 'low' : 'high'}
+													onchange={(e) => (item.low = e.currentTarget.value === 'low')}
+												>
+													<option value="high">Lebih tinggi</option>
+													<option value="low">Lebih rendah</option>
+												</select>
+											</label>
+										{/if}
+									</div>
+								</div>
+							{/each}
+
+							<button type="button" class="btn w-full py-2 text-xs" onclick={() => addAspect(cat.id)}>
+								+ Tambah aspek
+							</button>
+						</div>
+					</div>
+				{/each}
+			</div>
+
+			<button type="button" class="btn w-full" onclick={addCategory}>+ Tambah kategori</button>
+
+			{#if templateError}
+				<p role="alert" class="rounded-md border border-club/25 bg-club/5 px-3 py-2.5 text-sm text-club">{templateError}</p>
+			{/if}
+
+			<div class="flex flex-wrap items-center gap-2 pt-1">
+				<button type="submit" disabled={savingTemplate} class="btn-primary h-11 flex-1 sm:flex-none disabled:opacity-60">
+					{#if savingTemplate}<Spinner /><span>Menyimpan...</span>{:else}Simpan form{/if}
+				</button>
+			</div>
+		</form>
+
+		{#if !adding && names.length > 1}
+			<form method="POST" action="?/deleteSport" {@attach enhance(submitDeleteSport)} class="border-t border-slate-200 pt-3">
+				<input type="hidden" name="sport" value={sport} />
+				<button type="submit" disabled={deletingSport} class="btn-danger disabled:opacity-60">
+					{#if deletingSport}<Spinner /><span>Menghapus...</span>{:else}Hapus cabang {sport}{/if}
+				</button>
+			</form>
+		{/if}
+	</section>
+
+	<section class="card space-y-3">
+		<div>
+			<h2 class="title">Backup & pemulihan</h2>
+			<p class="mt-0.5 text-xs text-slate-500">Simpan salinan data secara berkala dalam format JSON.</p>
+		</div>
+		<a class="btn" href="/backup" download data-sveltekit-reload>Unduh JSON</a>
+		<form
+			method="POST"
+			action="?/restore"
+			enctype="multipart/form-data"
+			novalidate
+			{@attach enhance(submitRestore)}
+			class="space-y-3 border-t border-slate-200 pt-3"
+		>
+			<label class="label">
+				Pulihkan dari JSON
+				<input class="input" type="file" name="file" accept=".json" required onchange={() => (restoreError = '')} />
+			</label>
+			{#if restoreError}
+				<p role="alert" class="text-xs text-club">{restoreError}</p>
+			{/if}
+			<button type="submit" disabled={restoring} class="btn h-11 disabled:opacity-60">
+				{#if restoring}<Spinner /><span>Memulihkan...</span>{:else}Pulihkan{/if}
+			</button>
+		</form>
+	</section>
 </div>
