@@ -20,11 +20,12 @@ function connect() {
 			[
 				'CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL)',
 				'CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, name TEXT NOT NULL, sport TEXT NOT NULL, data TEXT NOT NULL)',
-				'CREATE TABLE IF NOT EXISTS tests (id TEXT PRIMARY KEY, player_id TEXT NOT NULL, sport TEXT NOT NULL, date TEXT NOT NULL, coach TEXT NOT NULL, note TEXT NOT NULL, focus TEXT NOT NULL, scores TEXT NOT NULL)',
+				'CREATE TABLE IF NOT EXISTS tests (id TEXT PRIMARY KEY, player_id TEXT NOT NULL, sport TEXT NOT NULL, date TEXT NOT NULL, coach TEXT NOT NULL, note TEXT NOT NULL, focus TEXT NOT NULL, scores TEXT NOT NULL, attendance TEXT NOT NULL DEFAULT \'{}\')',
 				'CREATE INDEX IF NOT EXISTS tests_player ON tests (player_id, sport, date)'
 			],
 			'write'
 		);
+		await client.execute("ALTER TABLE tests ADD COLUMN attendance TEXT NOT NULL DEFAULT '{}'").catch(() => {});
 		return client;
 	})().catch((e) => {
 		ready = undefined;
@@ -45,10 +46,18 @@ const SETTINGS_SQL =
 export const saveSettings = (s) => run(SETTINGS_SQL, [JSON.stringify(s)]);
 
 const toPlayer = (r) => ({ id: r.id, name: r.name, sport: r.sport, data: JSON.parse(r.data) });
-const toTest = (r) => ({
-	id: r.id, playerId: r.player_id, sport: r.sport, date: r.date,
-	coach: r.coach, note: r.note, focus: r.focus, scores: JSON.parse(r.scores)
-});
+const toTest = (r) => {
+	let attendance = null;
+	try {
+		const parsed = r.attendance ? JSON.parse(r.attendance) : null;
+		if (parsed && typeof parsed === 'object' && Object.keys(parsed).length) attendance = parsed;
+	} catch {}
+	return {
+		id: r.id, playerId: r.player_id, sport: r.sport, date: r.date,
+		coach: r.coach, note: r.note, focus: r.focus, scores: JSON.parse(r.scores),
+		attendance
+	};
+};
 
 export const getPlayers = async () =>
 	(await run('SELECT * FROM players ORDER BY name COLLATE NOCASE')).rows.map(toPlayer);
@@ -79,10 +88,10 @@ export const getTests = async (playerId, sport) =>
 		.rows.map(toTest);
 
 const TEST_SQL =
-	'INSERT INTO tests (id, player_id, sport, date, coach, note, focus, scores) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET date = excluded.date, coach = excluded.coach, note = excluded.note, focus = excluded.focus, scores = excluded.scores';
+	'INSERT INTO tests (id, player_id, sport, date, coach, note, focus, scores, attendance) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET date = excluded.date, coach = excluded.coach, note = excluded.note, focus = excluded.focus, scores = excluded.scores, attendance = excluded.attendance';
 const testStatement = (t) => ({
 	sql: TEST_SQL,
-	args: [t.id, t.playerId, t.sport, t.date, t.coach, t.note, t.focus, JSON.stringify(t.scores)]
+	args: [t.id, t.playerId, t.sport, t.date, t.coach, t.note, t.focus, JSON.stringify(t.scores), JSON.stringify(t.attendance ?? {})]
 });
 export const saveTest = async (t) => (await connect()).execute(testStatement(t));
 export const deleteTest = (id) => run('DELETE FROM tests WHERE id = ?', [id]);

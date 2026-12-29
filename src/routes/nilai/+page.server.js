@@ -42,12 +42,34 @@ export const actions = {
 		}
 		if (!Object.keys(scores).length) return fail(400, { error: 'Belum ada nilai yang diisi.' });
 
+		const parseCount = (key) => {
+			const raw = String(f.get(key) ?? '').trim();
+			if (raw === '') return 0;
+			const n = Number(raw);
+			return Number.isInteger(n) && n >= 0 ? n : -1;
+		};
+		const attFrom = String(f.get('attFrom') ?? '').trim();
+		const attTo = String(f.get('attTo') ?? '').trim();
+		const present = parseCount('attPresent');
+		const sick = parseCount('attSick');
+		const permit = parseCount('attPermit');
+		const absent = parseCount('attAbsent');
+		if ([present, sick, permit, absent].some((n) => n < 0)) {
+			return fail(400, { error: 'Jumlah kehadiran harus berupa angka bulat 0 atau lebih.' });
+		}
+		if (attFrom && attTo && attFrom > attTo) {
+			return fail(400, { error: 'Tanggal mulai kehadiran tidak boleh lebih besar dari tanggal akhir.' });
+		}
+		const hasAttendance = attFrom || attTo || present + sick + permit + absent > 0;
+		const attendance = hasAttendance ? { from: attFrom, to: attTo, present, sick, permit, absent } : null;
+
 		const id = old?.id ?? crypto.randomUUID();
 		await saveTest({
 			id, playerId: player.id, sport: player.sport, date, scores,
 			coach: String(f.get('coach') ?? '').trim(),
 			note: String(f.get('note') ?? '').trim(),
-			focus: String(f.get('focus') ?? '').trim()
+			focus: String(f.get('focus') ?? '').trim(),
+			attendance
 		});
 		redirect(303, `/rapor?p=${player.id}&t=${id}`);
 	},

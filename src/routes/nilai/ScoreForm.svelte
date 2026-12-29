@@ -9,8 +9,27 @@
 	// Komponen dibuat ulang lewat {#key} saat pemain atau penilaian berganti
 	// svelte-ignore state_referenced_locally
 	let values = $state(Object.fromEntries(Object.entries(test?.scores ?? {}).map(([k, s]) => [k, s.x])));
+	// svelte-ignore state_referenced_locally
+	let attFrom = $state(test?.attendance?.from ?? '');
+	// svelte-ignore state_referenced_locally
+	let attTo = $state(test?.attendance?.to ?? '');
+	// svelte-ignore state_referenced_locally
+	let attPresent = $state(test?.attendance?.present ? String(test.attendance.present) : '');
+	// svelte-ignore state_referenced_locally
+	let attSick = $state(test?.attendance?.sick ? String(test.attendance.sick) : '');
+	// svelte-ignore state_referenced_locally
+	let attPermit = $state(test?.attendance?.permit ? String(test.attendance.permit) : '');
+	// svelte-ignore state_referenced_locally
+	let attAbsent = $state(test?.attendance?.absent ? String(test.attendance.absent) : '');
 	let saving = $state(false);
 	let formError = $state('');
+
+	const numOrZero = (raw) => {
+		const n = Number(String(raw ?? '').trim());
+		return Number.isInteger(n) && n >= 0 ? n : 0;
+	};
+	const attTotal = $derived(numOrZero(attPresent) + numOrZero(attSick) + numOrZero(attPermit) + numOrZero(attAbsent));
+	const attPercent = $derived(attTotal > 0 ? Math.round((numOrZero(attPresent) / attTotal) * 100) : 0);
 
 	const scale = $derived(parseScale(settings.scale).reverse());
 	const categories = $derived(parseTemplate(settings.sports[player.sport]));
@@ -56,6 +75,21 @@
 				formError = 'Pastikan semua nilai angka diisi dengan format angka yang benar.';
 				cancel();
 				return;
+			}
+		}
+		if (attFrom && attTo && attFrom > attTo) {
+			formError = 'Tanggal mulai kehadiran tidak boleh lebih besar dari tanggal akhir.';
+			cancel();
+			return;
+		}
+		for (const raw of [attPresent, attSick, attPermit, attAbsent]) {
+			if (String(raw).trim() !== '') {
+				const n = Number(raw);
+				if (!Number.isInteger(n) || n < 0) {
+					formError = 'Jumlah kehadiran harus berupa angka bulat 0 atau lebih.';
+					cancel();
+					return;
+				}
 			}
 		}
 		saving = true;
@@ -115,6 +149,28 @@
 	{/if}
 
 	<div class={['space-y-4', current && 'hidden']}>
+		<section class="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
+			<div>
+				<h2 class="text-sm font-semibold text-ink">Kehadiran Latihan (opsional)</h2>
+				<p class="text-xs text-slate-500">Isi periode latihan dan jumlah hari hadir, sakit, izin, serta tanpa keterangan.</p>
+			</div>
+			<div class="grid grid-cols-2 gap-3">
+				<label class="label text-xs">Tgl mulai<input class="input text-sm" type="date" name="attFrom" bind:value={attFrom} /></label>
+				<label class="label text-xs">Tgl akhir<input class="input text-sm" type="date" name="attTo" bind:value={attTo} /></label>
+			</div>
+			<div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+				<label class="label text-xs">Hadir<input class="input text-sm tabular-nums" type="number" min="0" inputmode="numeric" name="attPresent" placeholder="0" bind:value={attPresent} /></label>
+				<label class="label text-xs">Sakit<input class="input text-sm tabular-nums" type="number" min="0" inputmode="numeric" name="attSick" placeholder="0" bind:value={attSick} /></label>
+				<label class="label text-xs">Izin<input class="input text-sm tabular-nums" type="number" min="0" inputmode="numeric" name="attPermit" placeholder="0" bind:value={attPermit} /></label>
+				<label class="label text-xs">Tanpa Ket.<input class="input text-sm tabular-nums" type="number" min="0" inputmode="numeric" name="attAbsent" placeholder="0" bind:value={attAbsent} /></label>
+			</div>
+			{#if attTotal > 0}
+				<p class="rounded-md bg-white px-3 py-2 text-xs text-slate-600">
+					Hadir <b class="text-brand tabular-nums">{numOrZero(attPresent)} dari {attTotal}</b> hari latihan (<b class="tabular-nums">{attPercent}%</b>)
+				</p>
+			{/if}
+		</section>
+
 		<label class="label">Saran & pesan pelatih<textarea class="input" name="note" rows="4" value={test?.note ?? ''}></textarea></label>
 		<label class="label">Fokus periode berikutnya<textarea class="input" name="focus" rows="3" value={test?.focus ?? ''}></textarea></label>
 		{#each skipped as c (c.name)}
