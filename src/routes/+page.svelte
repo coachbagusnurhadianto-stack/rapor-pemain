@@ -77,8 +77,12 @@
 			return;
 		}
 		deletingId = player.id;
-		return async ({ update }) => {
+		return async ({ result, update }) => {
 			deletingId = '';
+			if (result.type === 'success' && editing?.id === player.id) {
+				panel = '';
+				editing = null;
+			}
 			await update();
 		};
 	};
@@ -100,39 +104,59 @@
 
 {#if panel === 'form'}
 	{#key editing?.id}
-		<form method="POST" action="?/save" novalidate {@attach enhance(submitPlayer)} class="card grid gap-3 sm:grid-cols-2">
-			<input type="hidden" name="id" value={editing?.id ?? ''} />
-			<label class="label">Nama Lengkap <span class="text-club">*</span><input class="input" name="name" required value={editing?.name ?? ''} oninput={() => (formError = '')} /></label>
-			<label class="label">Cabang Olahraga
-				<select class="input" name="sport" value={editing?.sport ?? sports[0]}>
-					{#each sports as s}<option>{s}</option>{/each}
-				</select>
-			</label>
-			{#each fields as field, i}
-				<label class="label">{field}<input class="input" name="field{i}" value={editing?.data[field] ?? ''} /></label>
-			{/each}
-			<div class="flex gap-2 sm:col-span-2">
-				<button type="submit" disabled={saving} class="btn-primary disabled:opacity-60">
-					{#if saving}<Spinner /><span>Menyimpan...</span>{:else}Simpan{/if}
-				</button>
-				<button type="button" class="btn" disabled={saving} onclick={() => (panel = '')}>Batal</button>
+		<div class="card space-y-4">
+			<div class="flex items-center justify-between gap-2 border-b border-slate-200 pb-3">
+				<h2 class="title">{editing ? `Edit pemain: ${editing.name}` : 'Tambah pemain'}</h2>
+				<button type="button" class="btn px-3 py-1 text-xs" disabled={saving} onclick={() => { panel = ''; editing = null; }}>Tutup</button>
 			</div>
-		</form>
+
+			<form method="POST" action="?/save" novalidate {@attach enhance(submitPlayer)} class="grid gap-3 sm:grid-cols-2">
+				<input type="hidden" name="id" value={editing?.id ?? ''} />
+				<label class="label">Nama Lengkap <span class="text-club">*</span><input class="input" name="name" required value={editing?.name ?? ''} oninput={() => (formError = '')} /></label>
+				<label class="label">Cabang Olahraga
+					<select class="input" name="sport" value={editing?.sport ?? sports[0]}>
+						{#each sports as s}<option>{s}</option>{/each}
+					</select>
+				</label>
+				{#each fields as field, i}
+					<label class="label">{field}<input class="input" name="field{i}" value={editing?.data[field] ?? ''} /></label>
+				{/each}
+				<div class="flex flex-wrap items-center gap-2 pt-1 sm:col-span-2">
+					<button type="submit" disabled={saving} class="btn-primary disabled:opacity-60">
+						{#if saving}<Spinner /><span>Menyimpan...</span>{:else}{editing ? 'Simpan perubahan' : 'Simpan pemain'}{/if}
+					</button>
+					<button type="button" class="btn" disabled={saving} onclick={() => { panel = ''; editing = null; }}>Batal</button>
+				</div>
+			</form>
+
+			{#if editing}
+				<form method="POST" action="?/delete" {@attach enhance(submitDelete(editing))} class="border-t border-slate-200 pt-3">
+					<input type="hidden" name="id" value={editing.id} />
+					<button type="submit" disabled={deletingId === editing.id} class="btn-danger px-2 disabled:opacity-60">
+						{#if deletingId === editing.id}<Spinner /><span>Menghapus...</span>{:else}Hapus pemain{/if}
+					</button>
+				</form>
+			{/if}
+		</div>
 	{/key}
 {:else if panel === 'bulk'}
 	<form method="POST" action="?/bulk" enctype="multipart/form-data" novalidate {@attach enhance(submitBulk)} class="card space-y-3">
-		<div class="flex flex-wrap items-center justify-between gap-2">
-			<p class="text-xs text-slate-500">Upload file Excel (.xlsx) atau CSV, atau tempel daftar satu pemain per baris.</p>
-			<a class="btn shrink-0 px-3 py-1.5 text-xs" href="/template-pemain" download data-sveltekit-reload>Unduh template Excel</a>
+		<div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+			<h2 class="title">Import pemain (.xlsx / .csv)</h2>
+			<a class="btn shrink-0 px-3 py-1.5 text-xs" href="/template-pemain" download data-sveltekit-reload>Unduh template (.xlsx)</a>
 		</div>
+		<p class="text-xs text-slate-500">Upload file Excel (.xlsx) atau CSV, atau tempel daftar satu pemain per baris.</p>
 		<label class="label">File Excel (.xlsx) atau CSV<input class="input" type="file" name="file" accept=".xlsx,.csv,.txt" onchange={() => (formError = '')} /></label>
 		<label class="label">Atau tempel daftar manual
 			<textarea class="input" name="list" rows="4" placeholder="Budi Santoso, Budi, , U12, Striker" oninput={() => (formError = '')}></textarea>
 		</label>
 		<label class="label">Cabang<select class="input" name="sport">{#each sports as s}<option>{s}</option>{/each}</select></label>
-		<button type="submit" disabled={saving} class="btn-primary disabled:opacity-60">
-			{#if saving}<Spinner /><span>Memasukkan...</span>{:else}Masukkan{/if}
-		</button>
+		<div class="flex gap-2">
+			<button type="submit" disabled={saving} class="btn-primary disabled:opacity-60">
+				{#if saving}<Spinner /><span>Memasukkan...</span>{:else}Masukkan{/if}
+			</button>
+			<button type="button" class="btn" disabled={saving} onclick={() => (panel = '')}>Batal</button>
+		</div>
 	</form>
 {/if}
 
@@ -153,16 +177,32 @@
 					</span>
 					{#if p.assessed}<span class="font-display text-3xl font-bold">{p.average || '✓'}</span>{/if}
 				</summary>
-				<div class="flex flex-wrap items-center gap-2 px-6 pb-3">
-					<a class="btn-primary" href="/nilai?p={p.id}">{p.assessed ? 'Nilai lagi' : 'Mulai nilai'}</a>
-					<a class="btn" href="/rapor?p={p.id}">Rapor</a>
-					<button class="btn ml-auto border-transparent px-2" onclick={() => open(p)}>Ubah</button>
-					<form method="POST" action="?/delete" {@attach enhance(submitDelete(p))}>
-						<input type="hidden" name="id" value={p.id} />
-						<button type="submit" disabled={deletingId === p.id} class="btn-danger px-2 disabled:opacity-60">
-							{#if deletingId === p.id}<Spinner /><span>Menghapus...</span>{:else}Hapus{/if}
-						</button>
-					</form>
+				<div class="space-y-3 px-6 pb-4">
+					<dl class="grid grid-cols-2 gap-x-4 gap-y-2 rounded-md border border-slate-200 bg-slate-50/70 p-3 text-xs">
+						<div>
+							<dt class="text-slate-500">Cabang</dt>
+							<dd class="font-medium text-ink">{p.sport}</dd>
+						</div>
+						{#each fields as field}
+							{#if p.data[field]}
+								<div>
+									<dt class="text-slate-500">{field}</dt>
+									<dd class="font-medium text-ink">{p.data[field]}</dd>
+								</div>
+							{/if}
+						{/each}
+					</dl>
+					<div class="flex flex-wrap items-center gap-2">
+						<a class="btn-primary" href="/nilai?p={p.id}">{p.assessed ? 'Nilai lagi' : 'Mulai nilai'}</a>
+						<a class="btn" href="/rapor?p={p.id}">Rapor</a>
+						<button type="button" class="btn ml-auto" onclick={() => open(p)}>Ubah</button>
+						<form method="POST" action="?/delete" {@attach enhance(submitDelete(p))}>
+							<input type="hidden" name="id" value={p.id} />
+							<button type="submit" disabled={deletingId === p.id} class="btn-danger px-2 disabled:opacity-60">
+								{#if deletingId === p.id}<Spinner /><span>Menghapus...</span>{:else}Hapus{/if}
+							</button>
+						</form>
+					</div>
 				</div>
 			</details>
 			{#if !p.assessed}
