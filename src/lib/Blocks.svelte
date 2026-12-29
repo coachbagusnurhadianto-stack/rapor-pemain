@@ -14,9 +14,9 @@
 			<i class={['block h-3 -skew-x-[18deg]', score.max > 5 ? 'w-2' : 'w-5', tone(i + 1)]}></i>
 		{/each}
 	</span>
-	<b class="font-display w-4 text-right text-lg leading-none tabular-nums print:w-auto print:text-sm">{score.x}</b>
+	<b class="font-display w-4 text-right text-lg leading-none tabular-nums print:w-auto print:text-base">{score.x}</b>
 	{#if delta}
-		<span class={['w-6 text-xs font-semibold tabular-nums print:w-auto print:text-[10px]', delta > 0 ? 'text-[#14784a]' : 'text-red-600']}>{delta > 0 ? `+${delta}` : delta}</span>
+		<span class={['w-6 text-xs font-semibold tabular-nums print:w-auto print:text-[11px]', delta > 0 ? 'text-[#14784a]' : 'text-red-600']}>{delta > 0 ? `+${delta}` : delta}</span>
 	{:else}
 		<span class="w-6 print:hidden" aria-hidden="true"></span>
 	{/if}

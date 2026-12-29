@@ -111,12 +111,12 @@
 					{#if settings.logo}<img src={settings.logo} alt="Logo" class="h-10 w-10 object-contain print:h-8 print:w-8" />{/if}
 					<span>Rapor pemain {settings.club}<br />{settings.address}</span>
 				</div>
-				<h1 class="font-display max-w-[85%] text-5xl leading-[0.95] font-bold break-words print:text-3xl">{data.player.name}</h1>
+				<h1 class="font-display max-w-[85%] text-5xl leading-[0.95] font-bold break-words print:text-4xl">{data.player.name}</h1>
 				{#if average(rows)}
 					<div class="mt-4 flex items-end gap-4 print:mt-2 print:gap-3">
-						<strong class="font-display text-8xl leading-[0.8] font-bold print:text-5xl">{average(rows)}</strong>
+						<strong class="font-display text-8xl leading-[0.8] font-bold print:text-6xl">{average(rows)}</strong>
 						<p class="text-sm text-white/75 print:text-xs">
-							{#if trend}<span class="font-display block text-2xl font-bold text-white print:text-lg">{trend}</span>dari {previous.date}{:else}Rata-rata dari {top}{/if}
+							{#if trend}<span class="font-display block text-2xl font-bold text-white print:text-xl">{trend}</span>dari {previous.date}{:else}Rata-rata dari {top}{/if}
 						</p>
 					</div>
 				{/if}
@@ -138,12 +138,12 @@
 	{#if !test}
 		<div class="px-6 py-6"><a class="btn-primary" href="/nilai?p={data.player.id}">Mulai nilai</a></div>
 	{:else}
-		<article class="space-y-4 px-6 py-4 text-sm print:space-y-2 print:px-0 print:py-2 print:text-[10.5px]">
+		<article class="space-y-4 px-6 py-4 text-sm print:space-y-2 print:px-0 print:py-2 print:text-xs">
 			<div class="grid grid-cols-3 gap-x-4 gap-y-2 border-b border-slate-200 pb-3 print:grid-cols-4 print:gap-x-3 print:gap-y-1 print:pb-2">
-				{#each bio as [key, value]}<div><div class="text-xs text-slate-500 print:text-[9.5px]">{key}</div><div class="font-semibold">{value}</div></div>{/each}
+				{#each bio as [key, value]}<div><div class="text-xs text-slate-500 print:text-[11px]">{key}</div><div class="font-semibold">{value}</div></div>{/each}
 			</div>
 
-			<div class="text-xs text-slate-500 print:text-[10px]">
+			<div class="text-xs text-slate-500 print:text-[11px]">
 				<p>{previous ? `Penilaian ${test.date}, dibandingkan ${previous.date}` : `Penilaian ${test.date}, belum ada pembanding`}</p>
 				<p class="flex flex-wrap gap-x-3">{#each parseScale(settings.scale) as s}<span>{s.value} = {s.label}</span>{/each}</p>
 				{#if previous}
@@ -158,7 +158,7 @@
 			<div class="print:columns-2 print:gap-6">
 				{#each groups as [name, list] (name)}
 					<section class="mb-4 break-inside-avoid print:mb-2">
-						<h2 class="title border-brand flex justify-between border-b-2 pb-1 print:pb-0.5 print:text-sm">
+						<h2 class="title border-brand flex justify-between border-b-2 pb-1 print:pb-0.5 print:text-base">
 							<span>{name}</span>
 							<span class="text-club">{average(list)}</span>
 						</h2>
@@ -183,15 +183,15 @@
 			{#if strengths}
 				<section class="break-inside-avoid rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 print:px-3 print:py-1.5">
 					<div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-						<h2 class="title text-brand text-base print:text-xs">Kekuatan</h2>
-						<p class="text-xs text-slate-600 print:text-[10px]">
+						<h2 class="title text-brand text-base print:text-sm">Kekuatan</h2>
+						<p class="text-xs text-slate-600 print:text-[11px]">
 							Dominan di
 							<b class="text-ink">{strengths.categories.map((c) => `${c.name} (${c.avg})`).join(', ')}</b>
 						</p>
 					</div>
 					<div class="mt-1.5 flex flex-wrap items-center gap-1.5 print:mt-1 print:gap-1">
 						{#each strengths.aspects as row (row.key)}
-							<span class="rounded border border-slate-200 bg-white px-2 py-0.5 text-xs font-medium text-ink print:px-1.5 print:py-0 print:text-[9.5px]">
+							<span class="rounded border border-slate-200 bg-white px-2 py-0.5 text-xs font-medium text-ink print:px-1.5 print:py-0.5 print:text-[11px]">
 								{row.score.name}
 							</span>
 						{/each}
@@ -202,39 +202,49 @@
 			{#if attendance}
 				<section class="break-inside-avoid rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 print:px-3 print:py-1.5">
 					<div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-						<h2 class="title text-brand text-base print:text-xs">Kehadiran Latihan</h2>
+						<h2 class="title text-brand text-base print:text-sm">Kehadiran Latihan</h2>
 						{#if attendance.period}
-							<span class="text-xs text-slate-600 print:text-[10px]">{attendance.period}</span>
+							<span class="text-xs text-slate-600 print:text-[11px]">{attendance.period}</span>
 						{/if}
 					</div>
 					<dl class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 print:mt-1 print:grid-cols-4 print:gap-1.5">
 						<div class="rounded border border-slate-200 bg-white px-2.5 py-1.5 print:px-2 print:py-1">
-							<dt class="text-[11px] text-slate-500 print:text-[9px]">Hadir</dt>
-							<dd class="font-semibold text-brand tabular-nums print:text-[10.5px]">
+							<dt class="text-[11px] text-slate-500 print:text-[10.5px]">Hadir</dt>
+							<dd class="font-semibold text-brand tabular-nums print:text-xs">
 								{attendance.present} dari {attendance.total}
-								{#if attendance.total > 0}<span class="text-xs font-normal text-slate-500 print:text-[9px]">({attendance.percent}%)</span>{/if}
+								{#if attendance.total > 0}<span class="text-xs font-normal text-slate-500 print:text-[10.5px]">({attendance.percent}%)</span>{/if}
 							</dd>
 						</div>
 						<div class="rounded border border-slate-200 bg-white px-2.5 py-1.5 print:px-2 print:py-1">
-							<dt class="text-[11px] text-slate-500 print:text-[9px]">Sakit</dt>
-							<dd class="font-semibold text-ink tabular-nums print:text-[10.5px]">{attendance.sick}</dd>
+							<dt class="text-[11px] text-slate-500 print:text-[10.5px]">Sakit</dt>
+							<dd class="font-semibold text-ink tabular-nums print:text-xs">{attendance.sick}</dd>
 						</div>
 						<div class="rounded border border-slate-200 bg-white px-2.5 py-1.5 print:px-2 print:py-1">
-							<dt class="text-[11px] text-slate-500 print:text-[9px]">Izin</dt>
-							<dd class="font-semibold text-ink tabular-nums print:text-[10.5px]">{attendance.permit}</dd>
+							<dt class="text-[11px] text-slate-500 print:text-[10.5px]">Izin</dt>
+							<dd class="font-semibold text-ink tabular-nums print:text-xs">{attendance.permit}</dd>
 						</div>
 						<div class="rounded border border-slate-200 bg-white px-2.5 py-1.5 print:px-2 print:py-1">
-							<dt class="text-[11px] text-slate-500 print:text-[9px]">Tanpa Keterangan</dt>
-							<dd class="font-semibold text-ink tabular-nums print:text-[10.5px]">{attendance.absent}</dd>
+							<dt class="text-[11px] text-slate-500 print:text-[10.5px]">Tanpa Keterangan</dt>
+							<dd class="font-semibold text-ink tabular-nums print:text-xs">{attendance.absent}</dd>
 						</div>
 					</dl>
 				</section>
 			{/if}
 
 			{#if test.note || test.focus}
-				<div class="space-y-3 print:grid print:grid-cols-2 print:gap-6 print:space-y-0">
-					{#if test.note}<div class="break-inside-avoid"><h3 class="title print:text-sm">Saran & pesan pelatih</h3><p class="whitespace-pre-wrap">{test.note}</p></div>{/if}
-					{#if test.focus}<div class="break-inside-avoid"><h3 class="title print:text-sm">Fokus periode berikutnya</h3><p class="whitespace-pre-wrap">{test.focus}</p></div>{/if}
+				<div class={['space-y-3 print:grid print:gap-2 print:space-y-0', test.note && test.focus ? 'print:grid-cols-2' : 'print:grid-cols-1']}>
+					{#if test.note}
+						<section class="break-inside-avoid rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 print:px-3 print:py-1.5">
+							<h3 class="title text-brand text-base print:text-sm">Saran & pesan pelatih</h3>
+							<p class="mt-1.5 text-sm leading-relaxed whitespace-pre-wrap text-ink print:mt-1 print:text-xs print:leading-snug">{test.note}</p>
+						</section>
+					{/if}
+					{#if test.focus}
+						<section class="break-inside-avoid rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 print:px-3 print:py-1.5">
+							<h3 class="title text-brand text-base print:text-sm">Fokus periode berikutnya</h3>
+							<p class="mt-1.5 text-sm leading-relaxed whitespace-pre-wrap text-ink print:mt-1 print:text-xs print:leading-snug">{test.focus}</p>
+						</section>
+					{/if}
 				</div>
 			{/if}
 
