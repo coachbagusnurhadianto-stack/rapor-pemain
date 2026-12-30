@@ -332,7 +332,7 @@
 			<a class="btn-primary" href="/nilai?p={data.player.id}">Mulai nilai</a>
 		</div>
 	{:else}
-		<div class="relative bg-white print:flex print:min-h-[279mm] print:flex-col">
+		<div class="relative bg-white print:flex print:min-h-[275mm] print:flex-col">
 			<!-- Watermark latar belakang -->
 			<div class="pointer-events-none fixed inset-0 z-0 hidden items-center justify-center print:flex" aria-hidden="true">
 				{#if settings.logo}
@@ -419,11 +419,6 @@
 			<article class="relative z-10 flex-1 space-y-4 px-5 py-4 text-sm print:space-y-1.5 print:px-0 print:py-1.5 print:text-[11px]">
 			<div class="grid grid-cols-3 gap-x-4 gap-y-2 border-b border-slate-200 pb-3 print:grid-cols-4 print:gap-x-3 print:gap-y-1 print:pb-1.5">
 				{#each bio as [key, value]}<div><div class="text-xs text-muted print:text-[10px]">{key}</div><div class="font-semibold text-ink">{value}</div></div>{/each}
-			</div>
-
-			<div class="text-xs text-muted print:text-[10.5px]">
-				<p>{previous ? `Penilaian ${formatDate(test.date)}, dibandingkan ${formatDate(previous.date)}` : `Penilaian ${formatDate(test.date)}, belum ada pembanding`}</p>
-				<p class="flex flex-wrap gap-x-3">{#each scaleList as s}<span>{s.value} = {s.label}</span>{/each}</p>
 			</div>
 
 			<div class="space-y-0 print:grid print:grid-cols-2 print:items-start print:gap-3 print:space-y-0">
@@ -612,9 +607,9 @@
 				</div>
 			{/if}
 
-			<div class="break-inside-avoid pt-6 text-right text-ink print:pt-8 print:text-[11px]">
+			<div class="break-inside-avoid pt-4 text-right text-ink print:pt-4 print:text-[11px]">
 				<p>Pelatih,</p>
-				<div class="h-20 print:h-16"></div>
+				<div class="h-14 print:h-10"></div>
 				<b>{test.coach || '....................'}</b>
 			</div>
 
