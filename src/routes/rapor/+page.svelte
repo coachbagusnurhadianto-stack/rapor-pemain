@@ -306,15 +306,21 @@
 		<Hero title={data.player.name}>Belum ada penilaian</Hero>
 	{:else}
 		<header class="bg-white px-6 pt-6 pb-4 text-ink print:px-0 print:pt-0 print:pb-2">
-			<div class="flex items-center gap-4">
+			<div
+				class={settings.logo
+					? 'grid grid-cols-[52px_1fr_52px] items-center gap-3 px-2 sm:grid-cols-[76px_1fr_76px] sm:px-4 print:grid-cols-[72px_1fr_72px] print:px-6'
+					: 'px-2 text-center sm:px-4 print:px-6'}
+			>
 				{#if settings.logo}
-					<img
-						src={settings.logo}
-						alt="Logo {settings.club || settings.web}"
-						class="h-16 w-16 shrink-0 object-contain sm:h-20 sm:w-20 print:h-14 print:w-14"
-					/>
+					<div class="flex items-center justify-center">
+						<img
+							src={settings.logo}
+							alt="Logo {settings.club || settings.web}"
+							class="h-13 w-13 object-contain sm:h-18 sm:w-18 print:h-16 print:w-16"
+						/>
+					</div>
 				{/if}
-				<div class={['min-w-0 flex-1', settings.logo ? 'text-left' : 'text-center']}>
+				<div class="min-w-0 text-center">
 					<p class="font-display text-3xl leading-[1.05] font-bold tracking-tight text-brand sm:text-4xl print:text-[26px]">
 						{settings.club || settings.web}
 					</p>
@@ -325,6 +331,9 @@
 						<p class="mt-0.5 text-xs text-muted print:text-[10.5px]">{settings.address}</p>
 					{/if}
 				</div>
+				{#if settings.logo}
+					<div aria-hidden="true"></div>
+				{/if}
 			</div>
 
 			<div class="mt-3 flex flex-col gap-[2px] print:mt-1.5" aria-hidden="true">
