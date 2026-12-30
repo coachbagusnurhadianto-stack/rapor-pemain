@@ -607,9 +607,9 @@
 				</div>
 			{/if}
 
-			<div class="break-inside-avoid pt-2 text-right leading-tight text-ink print:pt-1 print:text-[10.5px]">
+			<div class="break-inside-avoid pt-5 text-right leading-tight text-ink print:pt-5 print:text-[11px]">
 				<p>Pelatih,</p>
-				<div class="h-6 print:h-4"></div>
+				<div class="h-16 print:h-14"></div>
 				<b>{test.coach || '....................'}</b>
 			</div>
 
