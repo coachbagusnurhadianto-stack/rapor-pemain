@@ -607,9 +607,9 @@
 				</div>
 			{/if}
 
-			<div class="break-inside-avoid pt-3 text-right text-ink print:pt-2.5 print:text-[11px]">
+			<div class="break-inside-avoid pt-2 text-right leading-tight text-ink print:pt-1 print:text-[10.5px]">
 				<p>Pelatih,</p>
-				<div class="h-12 print:h-8"></div>
+				<div class="h-6 print:h-4"></div>
 				<b>{test.coach || '....................'}</b>
 			</div>
 
@@ -619,7 +619,7 @@
 			</div>
 		</article>
 
-			<footer class="relative z-10 mt-4 bg-white pb-4 break-inside-avoid print:mt-3 print:pb-0" aria-label="Footer rapor">
+			<footer class="relative z-10 mt-4 bg-white pb-4 break-inside-avoid print:mt-1.5 print:pb-0" aria-label="Footer rapor">
 				<div class="flex items-center gap-2 sm:gap-3">
 					<svg class="h-5 w-10 shrink-0 sm:w-20 print:w-24" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
 						<polygon points="0,0 84,0 92,12 84,24 0,24" fill="var(--brand)" />
