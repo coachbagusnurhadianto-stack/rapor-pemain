@@ -17,6 +17,7 @@
 	let clubName = $state('');
 	let address = $state('');
 	let coachName = $state('');
+	let meetingsPerMonth = $state('4');
 	let themeColor = $state(DEFAULTS.color);
 	let accentColor = $state(DEFAULTS.accent);
 	let autoText = $state(true);
@@ -109,6 +110,7 @@
 		clubName = s.club;
 		address = s.address;
 		coachName = s.coach;
+		meetingsPerMonth = String(s.meetingsPerMonth ?? DEFAULTS.meetingsPerMonth);
 		themeColor = s.color;
 		accentColor = s.accent || DEFAULTS.accent;
 		autoText = s.autoText !== false;
@@ -199,6 +201,10 @@
 
 	function validateGeneral() {
 		if (!webName.trim()) return 'Nama web wajib diisi.';
+		const meetings = Number(String(meetingsPerMonth).trim());
+		if (!Number.isInteger(meetings) || meetings < 1 || meetings > 62) {
+			return 'Jumlah pertemuan per bulan harus angka bulat antara 1 sampai 62.';
+		}
 		if (logoError) return logoError;
 		const validScales = scaleRows.filter((row) => String(row.value).trim() !== '' || row.label.trim() !== '');
 		if (validScales.length < 2) return 'Skala nilai minimal 2 baris.';
@@ -430,6 +436,21 @@
 			<label class="label">
 				Nama coach default
 				<input class="input" name="coach" bind:value={coachName} placeholder="Nama pelatih" />
+			</label>
+			<label class="label">
+				Jumlah pertemuan per bulan
+				<input
+					class="input max-w-[160px] tabular-nums"
+					type="number"
+					min="1"
+					max="62"
+					inputmode="numeric"
+					name="meetingsPerMonth"
+					bind:value={meetingsPerMonth}
+				/>
+				<span class="mt-1 block text-xs font-normal text-muted">
+					Dipakai sebagai batas maksimal total Hadir, Sakit, Izin, dan Tanpa Keterangan saat mengisi kehadiran.
+				</span>
 			</label>
 			<div class="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
 				<div class="flex flex-wrap items-center justify-between gap-2">

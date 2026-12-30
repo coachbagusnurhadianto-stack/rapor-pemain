@@ -28,8 +28,46 @@
 		const n = Number(String(raw ?? '').trim());
 		return Number.isInteger(n) && n >= 0 ? n : 0;
 	};
-	const attTotal = $derived(numOrZero(attPresent) + numOrZero(attSick) + numOrZero(attPermit) + numOrZero(attAbsent));
-	const attPercent = $derived(attTotal > 0 ? Math.round((numOrZero(attPresent) / attTotal) * 100) : 0);
+	const maxMeetings = $derived(Math.max(1, Number(settings.meetingsPerMonth) || 4));
+	const attPresentVal = $derived(numOrZero(attPresent));
+	const attSickVal = $derived(numOrZero(attSick));
+	const attPermitVal = $derived(numOrZero(attPermit));
+	const attAbsentVal = $derived(numOrZero(attAbsent));
+	const attTotal = $derived(attPresentVal + attSickVal + attPermitVal + attAbsentVal);
+	const attRemaining = $derived(Math.max(0, maxMeetings - attTotal));
+	const attPercent = $derived(attTotal > 0 ? Math.round((attPresentVal / maxMeetings) * 100) : 0);
+
+	const clampAttendance = (field, rawValue) => {
+		const others = attTotal - numOrZero(
+			field === 'present' ? attPresent : field === 'sick' ? attSick : field === 'permit' ? attPermit : attAbsent
+		);
+		const limit = Math.max(0, maxMeetings - others);
+		const trimmed = String(rawValue ?? '').trim();
+		const next = trimmed === '' ? '' : String(Math.min(Math.max(0, Math.floor(Number(trimmed) || 0)), limit));
+		if (field === 'present') attPresent = next;
+		else if (field === 'sick') attSick = next;
+		else if (field === 'permit') attPermit = next;
+		else attAbsent = next;
+	};
+
+	const stepAttendance = (field, delta) => {
+		const currentVal = field === 'present' ? attPresentVal : field === 'sick' ? attSickVal : field === 'permit' ? attPermitVal : attAbsentVal;
+		const next = currentVal + delta;
+		clampAttendance(field, next <= 0 ? '' : String(next));
+	};
+
+	const attFields = $derived(
+		[
+			{ key: 'present', name: 'attPresent', label: 'Hadir', value: attPresent, val: attPresentVal },
+			{ key: 'sick', name: 'attSick', label: 'Sakit', value: attSick, val: attSickVal },
+			{ key: 'permit', name: 'attPermit', label: 'Izin', value: attPermit, val: attPermitVal },
+			{ key: 'absent', name: 'attAbsent', label: 'Tanpa Ket.', value: attAbsent, val: attAbsentVal }
+		].map((f) => ({
+			...f,
+			locked: f.val === 0 && attRemaining === 0,
+			fieldMax: f.val + attRemaining
+		}))
+	);
 
 	const scale = $derived(parseScale(settings.scale).reverse());
 	const categories = $derived(parseTemplate(settings.sports[player.sport]));
@@ -91,6 +129,11 @@
 					return;
 				}
 			}
+		}
+		if (attTotal > maxMeetings) {
+			formError = `Total kehadiran tidak boleh melebihi ${maxMeetings} pertemuan per bulan.`;
+			cancel();
+			return;
 		}
 		saving = true;
 		return async ({ update }) => {
@@ -156,23 +199,68 @@
 
 	<div class={['space-y-4', current && 'hidden']}>
 		<section class="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
-			<div>
-				<h2 class="text-sm font-semibold text-ink">Kehadiran Latihan (opsional)</h2>
-				<p class="text-xs text-slate-500">Isi periode latihan dan jumlah hari hadir, sakit, izin, serta tanpa keterangan.</p>
+			<div class="flex flex-wrap items-start justify-between gap-2">
+				<div>
+					<h2 class="text-sm font-semibold text-ink">Kehadiran Latihan (opsional)</h2>
+					<p class="text-xs text-muted">Maksimal <b class="text-ink tabular-nums">{maxMeetings} pertemuan</b> sesuai pengaturan bulan ini.</p>
+				</div>
+				<span
+					class={[
+						'rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums',
+						attRemaining === 0 ? 'bg-brand text-on-brand' : 'bg-white text-muted border border-slate-200'
+					]}
+				>
+					{attRemaining === 0 ? `Penuh (${attTotal}/${maxMeetings})` : `Sisa ${attRemaining} dari ${maxMeetings}`}
+				</span>
 			</div>
 			<div class="grid grid-cols-2 gap-3">
 				<label class="label text-xs">Tgl mulai<input class="input text-sm" type="date" name="attFrom" bind:value={attFrom} /></label>
 				<label class="label text-xs">Tgl akhir<input class="input text-sm" type="date" name="attTo" bind:value={attTo} /></label>
 			</div>
 			<div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-				<label class="label text-xs">Hadir<input class="input text-sm tabular-nums" type="number" min="0" inputmode="numeric" name="attPresent" placeholder="0" bind:value={attPresent} /></label>
-				<label class="label text-xs">Sakit<input class="input text-sm tabular-nums" type="number" min="0" inputmode="numeric" name="attSick" placeholder="0" bind:value={attSick} /></label>
-				<label class="label text-xs">Izin<input class="input text-sm tabular-nums" type="number" min="0" inputmode="numeric" name="attPermit" placeholder="0" bind:value={attPermit} /></label>
-				<label class="label text-xs">Tanpa Ket.<input class="input text-sm tabular-nums" type="number" min="0" inputmode="numeric" name="attAbsent" placeholder="0" bind:value={attAbsent} /></label>
+				{#each attFields as f (f.key)}
+					<div class={['space-y-1', f.locked && 'opacity-50']}>
+						<label class="label text-xs" for={f.name}>{f.label}</label>
+						<div class="flex items-center overflow-hidden rounded-md border border-slate-300 bg-white">
+							<button
+								type="button"
+								aria-label="Kurangi {f.label}"
+								disabled={f.val <= 0}
+								onclick={() => stepAttendance(f.key, -1)}
+								class="flex h-10 w-8 shrink-0 cursor-pointer items-center justify-center text-base font-semibold text-ink hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
+							>
+								−
+							</button>
+							<input
+								id={f.name}
+								name={f.name}
+								type="number"
+								min="0"
+								max={f.fieldMax}
+								inputmode="numeric"
+								placeholder="0"
+								disabled={f.locked}
+								value={f.value}
+								oninput={(e) => clampAttendance(f.key, e.currentTarget.value)}
+								class="h-10 w-full min-w-0 border-x border-slate-200 bg-white px-1 text-center text-sm text-ink tabular-nums focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100"
+							/>
+							<button
+								type="button"
+								aria-label="Tambah {f.label}"
+								disabled={f.locked || attRemaining === 0}
+								onclick={() => stepAttendance(f.key, 1)}
+								class="flex h-10 w-8 shrink-0 cursor-pointer items-center justify-center text-base font-semibold text-ink hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
+							>
+								+
+							</button>
+						</div>
+					</div>
+				{/each}
 			</div>
 			{#if attTotal > 0}
-				<p class="rounded-md bg-white px-3 py-2 text-xs text-slate-600">
-					Hadir <b class="text-brand tabular-nums">{numOrZero(attPresent)} dari {attTotal}</b> hari latihan (<b class="tabular-nums">{attPercent}%</b>)
+				<p class="rounded-md bg-white px-3 py-2 text-xs text-muted">
+					Hadir <b class="text-brand tabular-nums">{attPresentVal} dari {maxMeetings}</b> pertemuan (<b class="tabular-nums">{attPercent}%</b>)
+					{#if attRemaining > 0} · <span class="tabular-nums">{attRemaining} belum terisi</span>{/if}
 				</p>
 			{/if}
 		</section>

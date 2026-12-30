@@ -1,7 +1,6 @@
 <script>
 	import { goto } from '$app/navigation';
 	import PlayerSelect from '#lib/PlayerSelect.svelte';
-	import Blocks from '#lib/Blocks.svelte';
 	import Hero from '#lib/Hero.svelte';
 	import { bmi, compare, ratio, lines, parseScale, parseTemplate } from '#lib/core.js';
 
@@ -28,10 +27,28 @@
 		return [...map];
 	});
 	const rows = $derived(groups.flatMap(([, list]) => list));
-	const top = $derived(parseScale(settings.scale)[0]?.value ?? 4);
+	const scaleList = $derived(parseScale(settings.scale));
+	const scaleLabelMap = $derived(new Map(scaleList.map((s) => [s.value, s.label])));
+	const top = $derived(scaleList[0]?.value ?? 4);
 	const average = (list) => {
 		const value = ratio(list.map((r) => r.score));
-		return value === null ? '' : (value * (list.find((r) => !r.score.unit)?.score.max ?? top)).toFixed(1);
+		return value === null ? '' : (value * (list.find((r) => !r.score.unit)?.score.max ?? top)).toFixed(1).replace(/\.0$/, '').replace('.', ',');
+	};
+	const predicateOf = (row) => {
+		if (!row.score.unit) return scaleLabelMap.get(row.score.x) ?? '–';
+		return row.status?.text ?? '–';
+	};
+	const changeCell = (row) => {
+		if (!row.before || !row.status) return { text: '–', tone: 'none' };
+		if (row.score.unit !== row.before.unit) return { text: 'Satuan beda', tone: 'same' };
+		if (!row.score.unit && row.score.max !== row.before.max) return { text: 'Skala beda', tone: 'same' };
+		const diff = Math.round((row.score.x - row.before.x) * 100) / 100;
+		if (diff === 0) return { text: 'Tetap', tone: 'same' };
+		if (row.score.unit) {
+			const sign = diff > 0 ? '+' : '-';
+			return { text: `${sign}${formatIdNum(Math.abs(diff))} ${row.score.unit}`, tone: row.status.tone };
+		}
+		return { text: `${diff > 0 ? '+' : '-'}${formatIdNum(Math.abs(diff))}`, tone: row.status.tone };
 	};
 	const formatIdNum = (value) => Number(value).toFixed(1).replace(/\.0$/, '').replace('.', ',');
 	const joinList = (items) => {
@@ -260,34 +277,34 @@
 	{#if !test}
 		<Hero title={data.player.name}>Belum ada penilaian</Hero>
 	{:else}
-		<header class="bg-white px-6 pt-6 pb-4 text-ink print:px-0 print:pt-0 print:pb-3">
+		<header class="bg-white px-6 pt-6 pb-4 text-ink print:px-0 print:pt-0 print:pb-2">
 			<div class="flex items-center gap-4">
 				{#if settings.logo}
 					<img
 						src={settings.logo}
 						alt="Logo {settings.club || settings.web}"
-						class="h-16 w-16 shrink-0 object-contain sm:h-20 sm:w-20 print:h-16 print:w-16"
+						class="h-16 w-16 shrink-0 object-contain sm:h-20 sm:w-20 print:h-14 print:w-14"
 					/>
 				{/if}
 				<div class={['min-w-0 flex-1', settings.logo ? 'text-left' : 'text-center']}>
-					<p class="font-display text-3xl leading-[1.05] font-bold tracking-tight text-brand sm:text-4xl print:text-[28px]">
+					<p class="font-display text-3xl leading-[1.05] font-bold tracking-tight text-brand sm:text-4xl print:text-[26px]">
 						{settings.club || settings.web}
 					</p>
 					{#if settings.club && settings.web && settings.web.toLowerCase() !== settings.club.toLowerCase()}
 						<p class="mt-0.5 text-sm font-medium text-ink print:text-xs">{settings.web}</p>
 					{/if}
 					{#if settings.address}
-						<p class="mt-0.5 text-xs text-muted print:text-[11px]">{settings.address}</p>
+						<p class="mt-0.5 text-xs text-muted print:text-[10.5px]">{settings.address}</p>
 					{/if}
 				</div>
 			</div>
 
-			<div class="mt-3 flex flex-col gap-[2px] print:mt-2.5" aria-hidden="true">
+			<div class="mt-3 flex flex-col gap-[2px] print:mt-1.5" aria-hidden="true">
 				<div class="h-[3px] w-full bg-brand"></div>
 				<div class="h-[1px] w-full bg-club"></div>
 			</div>
 
-			<h1 class="font-display mt-3 text-center text-2xl leading-tight font-bold tracking-wide text-ink print:mt-2 print:text-2xl">
+			<h1 class="font-display mt-3 text-center text-2xl leading-tight font-bold tracking-wide text-ink print:mt-1.5 print:text-xl">
 				Rapor Perkembangan Pemain
 			</h1>
 		</header>
@@ -307,59 +324,81 @@
 	{#if !test}
 		<div class="px-6 py-6"><a class="btn-primary" href="/nilai?p={data.player.id}">Mulai nilai</a></div>
 	{:else}
-		<article class="space-y-4 px-6 py-4 text-sm print:space-y-2 print:px-0 print:py-2 print:text-xs">
-			<div class="grid grid-cols-3 gap-x-4 gap-y-2 border-b border-slate-200 pb-3 print:grid-cols-4 print:gap-x-3 print:gap-y-1 print:pb-2">
-				{#each bio as [key, value]}<div><div class="text-xs text-muted print:text-[11px]">{key}</div><div class="font-semibold text-ink">{value}</div></div>{/each}
+		<article class="space-y-4 px-6 py-4 text-sm print:space-y-1.5 print:px-0 print:py-1.5 print:text-[11px]">
+			<div class="grid grid-cols-3 gap-x-4 gap-y-2 border-b border-slate-200 pb-3 print:grid-cols-4 print:gap-x-3 print:gap-y-1 print:pb-1.5">
+				{#each bio as [key, value]}<div><div class="text-xs text-muted print:text-[10px]">{key}</div><div class="font-semibold text-ink">{value}</div></div>{/each}
 			</div>
 
-			<div class="text-xs text-muted print:text-[11px]">
-				<p>{previous ? `Penilaian ${test.date}, dibandingkan ${previous.date}` : `Penilaian ${test.date}, belum ada pembanding`}</p>
-				<p class="flex flex-wrap gap-x-3">{#each parseScale(settings.scale) as s}<span>{s.value} = {s.label}</span>{/each}</p>
-				{#if previous}
-					<p class="mt-1 flex gap-4 print:hidden">
-						<span><i class="bg-brand mr-1 inline-block h-2 w-3"></i>Tetap</span>
-						<span><i class="mr-1 inline-block h-2 w-3 bg-[#1b9a5b]"></i>Naik</span>
-						<span><i class="mr-1 inline-block h-2 w-3 border-2 border-red-600"></i>Turun</span>
-					</p>
-				{/if}
+			<div class="text-xs text-muted print:text-[10.5px]">
+				<p>{previous ? `Penilaian ${formatDate(test.date)}, dibandingkan ${formatDate(previous.date)}` : `Penilaian ${formatDate(test.date)}, belum ada pembanding`}</p>
+				<p class="flex flex-wrap gap-x-3">{#each scaleList as s}<span>{s.value} = {s.label}</span>{/each}</p>
 			</div>
 
-			<div class="print:columns-2 print:gap-6">
-				{#each groups as [name, list] (name)}
-					<section class="mb-4 break-inside-avoid print:mb-2">
-						<h2 class="title border-brand flex justify-between border-b-2 pb-1 text-ink print:pb-0.5 print:text-base">
-							<span>{name}</span>
-							<span class="text-club">{average(list)}</span>
-						</h2>
-						{#each list as row (row.key)}
-							<div class="flex items-center justify-between gap-3 border-b border-slate-100 py-1.5 print:py-0.5">
-								<span class="text-ink">{row.score.name}</span>
-								{#if row.score.unit}
-									<span class="flex shrink-0 items-center gap-2">
-										{#if row.before}<span class="text-muted">{show(row.before)}</span>{/if}
-										<b class="text-ink">{show(row.score)}</b>
-										{#if row.status}<span class={['text-xs font-semibold', row.status.tone === 'up' ? 'text-[#14784a]' : row.status.tone === 'down' ? 'text-red-600' : 'text-muted']}>{row.status.text}</span>{/if}
-									</span>
-								{:else}
-									<Blocks score={row.score} before={row.before} />
-								{/if}
-							</div>
-						{/each}
-					</section>
-				{/each}
+			<div class="overflow-x-auto rounded-md border border-slate-200 print:overflow-visible print:rounded-none print:border-slate-300">
+				<table class="w-full min-w-[520px] border-collapse text-left text-xs print:min-w-0 print:text-[10.5px] print:leading-tight">
+					<thead>
+						<tr class="bg-brand text-on-brand">
+							<th class="w-9 px-2 py-2 text-center font-semibold print:w-7 print:px-1.5 print:py-1">No</th>
+							<th class="px-2.5 py-2 font-semibold print:px-1.5 print:py-1">Aspek</th>
+							<th class="w-24 px-2 py-2 text-center font-semibold print:w-20 print:px-1.5 print:py-1">Sebelumnya</th>
+							<th class="w-22 px-2 py-2 text-center font-semibold print:w-18 print:px-1.5 print:py-1">Sekarang</th>
+							<th class="w-24 px-2 py-2 text-center font-semibold print:w-20 print:px-1.5 print:py-1">Perubahan</th>
+							<th class="w-28 px-2.5 py-2 font-semibold print:w-24 print:px-1.5 print:py-1">Predikat</th>
+						</tr>
+					</thead>
+					{#each groups as [name, list] (name)}
+						<tbody class="break-inside-avoid">
+							<tr class="border-y border-slate-200 bg-slate-100 print:border-slate-300">
+								<th colspan="6" class="px-2.5 py-1.5 font-display text-sm font-bold text-ink print:px-1.5 print:py-[3px] print:text-[11.5px]">
+									<div class="flex items-center justify-between gap-2">
+										<span>{name}</span>
+										{#if average(list)}
+											<span class="tabular-nums text-club">Rata-rata: {average(list)}</span>
+										{/if}
+									</div>
+								</th>
+							</tr>
+							{#each list as row, rowIndex (row.key)}
+								<tr class="border-b border-slate-100 even:bg-slate-50/50 print:border-slate-200">
+									<td class="px-2 py-1.5 text-center text-muted tabular-nums print:px-1.5 print:py-[2px]">{rowIndex + 1}</td>
+									<td class="px-2.5 py-1.5 text-ink print:px-1.5 print:py-[2px]">{row.score.name}</td>
+									<td class="px-2 py-1.5 text-center text-muted tabular-nums print:px-1.5 print:py-[2px]">
+										{row.before ? show(row.before) : '–'}
+									</td>
+									<td class="px-2 py-1.5 text-center font-semibold text-ink tabular-nums print:px-1.5 print:py-[2px]">
+										{show(row.score)}
+									</td>
+									<td
+										class={[
+											'px-2 py-1.5 text-center tabular-nums print:px-1.5 print:py-[2px]',
+											changeCell(row).tone === 'up'
+												? 'font-semibold text-[#14784a]'
+												: changeCell(row).tone === 'down'
+													? 'font-semibold text-red-600'
+													: 'text-muted'
+										]}
+									>
+										{changeCell(row).text}
+									</td>
+									<td class="px-2.5 py-1.5 text-ink print:px-1.5 print:py-[2px]">{predicateOf(row)}</td>
+								</tr>
+							{/each}
+						</tbody>
+					{/each}
+				</table>
 			</div>
 
 			{#if summary}
-				<section class="break-inside-avoid rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 print:px-3 print:py-2">
-					<div class="flex flex-col gap-3 sm:flex-row sm:items-stretch print:flex-row print:items-stretch print:gap-3">
-						<div class="flex items-baseline gap-2 border-b border-slate-200 pb-2 sm:w-28 sm:shrink-0 sm:flex-col sm:justify-center sm:gap-0.5 sm:border-r sm:border-b-0 sm:pr-3 sm:pb-0 print:w-24 print:shrink-0 print:flex-col print:justify-center print:gap-0.5 print:border-r print:border-b-0 print:pr-3 print:pb-0">
-							<span class="text-xs font-medium text-muted print:text-[11px]">Rata-rata</span>
-							<strong class="font-display text-4xl leading-none font-bold text-brand tabular-nums print:text-3xl">{summary.avg}</strong>
-							<span class="text-xs text-muted print:text-[10.5px]">dari {summary.max}</span>
+				<section class="break-inside-avoid rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 print:px-2.5 print:py-1.5">
+					<div class="flex flex-col gap-3 sm:flex-row sm:items-stretch print:flex-row print:items-stretch print:gap-2.5">
+						<div class="flex items-baseline gap-2 border-b border-slate-200 pb-2 sm:w-28 sm:shrink-0 sm:flex-col sm:justify-center sm:gap-0.5 sm:border-r sm:border-b-0 sm:pr-3 sm:pb-0 print:w-20 print:shrink-0 print:flex-col print:justify-center print:gap-0 print:border-r print:border-b-0 print:pr-2.5 print:pb-0">
+							<span class="text-xs font-medium text-muted print:text-[10px]">Rata-rata</span>
+							<strong class="font-display text-4xl leading-none font-bold text-brand tabular-nums print:text-2xl">{summary.avg}</strong>
+							<span class="text-xs text-muted print:text-[9.5px]">dari {summary.max}</span>
 							{#if summary.trendLabel}
 								<span
 									class={[
-										'text-xs font-semibold tabular-nums print:text-[11px]',
+										'text-xs font-semibold tabular-nums print:text-[10px]',
 										summary.tone === 'up' ? 'text-[#14784a]' : summary.tone === 'down' ? 'text-red-600' : 'text-muted'
 									]}
 								>
@@ -368,12 +407,12 @@
 							{/if}
 						</div>
 
-						<div class="min-w-0 flex-1 space-y-2 print:space-y-1.5">
-							<p class="text-sm leading-relaxed text-ink print:text-xs print:leading-snug">
+						<div class="min-w-0 flex-1 space-y-2 print:space-y-1">
+							<p class="text-sm leading-relaxed text-ink print:text-[10.5px] print:leading-snug">
 								<b class="text-brand">Kesimpulan.</b> {summary.text}
 							</p>
 							{#if summary.journey.length > 0}
-								<p class="border-t border-slate-200 pt-1.5 text-xs text-muted print:pt-1 print:text-[11px]">
+								<p class="border-t border-slate-200 pt-1.5 text-xs text-muted print:pt-1 print:text-[10px]">
 									Perjalanan nilai rata-rata:
 									<span class="ml-1 inline-flex flex-wrap items-center gap-x-1 gap-y-0.5">
 										{#each summary.journey as point, idx (point.id)}
@@ -391,17 +430,17 @@
 			{/if}
 
 			{#if strengths}
-				<section class="break-inside-avoid rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 print:px-3 print:py-1.5">
+				<section class="break-inside-avoid rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 print:px-2.5 print:py-1">
 					<div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-						<h2 class="title text-brand text-base print:text-sm">Kekuatan</h2>
-						<p class="text-xs text-muted print:text-[11px]">
+						<h2 class="title text-brand text-base print:text-xs">Kekuatan</h2>
+						<p class="text-xs text-muted print:text-[10px]">
 							Dominan di
 							<b class="text-ink">{strengths.categories.map((c) => `${c.name} (${c.avg})`).join(', ')}</b>
 						</p>
 					</div>
 					<div class="mt-1.5 flex flex-wrap items-center gap-1.5 print:mt-1 print:gap-1">
 						{#each strengths.aspects as row (row.key)}
-							<span class="rounded border border-slate-200 bg-white px-2 py-0.5 text-xs font-medium text-ink print:px-1.5 print:py-0.5 print:text-[11px]">
+							<span class="rounded border border-slate-200 bg-white px-2 py-0.5 text-xs font-medium text-ink print:px-1.5 print:py-0 print:text-[10px]">
 								{row.score.name}
 							</span>
 						{/each}
@@ -410,32 +449,32 @@
 			{/if}
 
 			{#if attendance}
-				<section class="break-inside-avoid rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 print:px-3 print:py-1.5">
+				<section class="break-inside-avoid rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 print:px-2.5 print:py-1.5">
 					<div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-						<h2 class="title text-brand text-base print:text-sm">Kehadiran Latihan</h2>
+						<h2 class="title text-brand text-base print:text-xs">Kehadiran Latihan</h2>
 						{#if attendance.period}
-							<span class="text-xs text-muted print:text-[11px]">{attendance.period}</span>
+							<span class="text-xs text-muted print:text-[10px]">{attendance.period}</span>
 						{/if}
 					</div>
 					<dl class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 print:mt-1 print:grid-cols-4 print:gap-1.5">
-						<div class="rounded border border-slate-200 bg-white px-2.5 py-1.5 print:px-2 print:py-1">
-							<dt class="text-[11px] text-muted print:text-[10.5px]">Hadir</dt>
-							<dd class="font-semibold text-brand tabular-nums print:text-xs">
+						<div class="rounded border border-slate-200 bg-white px-2.5 py-1.5 print:px-2 print:py-0.5">
+							<dt class="text-[11px] text-muted print:text-[9.5px]">Hadir</dt>
+							<dd class="font-semibold text-brand tabular-nums print:text-[11px]">
 								{attendance.present} dari {attendance.total}
-								{#if attendance.total > 0}<span class="text-xs font-normal text-muted print:text-[10.5px]">({attendance.percent}%)</span>{/if}
+								{#if attendance.total > 0}<span class="text-xs font-normal text-muted print:text-[9.5px]">({attendance.percent}%)</span>{/if}
 							</dd>
 						</div>
-						<div class="rounded border border-slate-200 bg-white px-2.5 py-1.5 print:px-2 print:py-1">
-							<dt class="text-[11px] text-muted print:text-[10.5px]">Sakit</dt>
-							<dd class="font-semibold text-ink tabular-nums print:text-xs">{attendance.sick}</dd>
+						<div class="rounded border border-slate-200 bg-white px-2.5 py-1.5 print:px-2 print:py-0.5">
+							<dt class="text-[11px] text-muted print:text-[9.5px]">Sakit</dt>
+							<dd class="font-semibold text-ink tabular-nums print:text-[11px]">{attendance.sick}</dd>
 						</div>
-						<div class="rounded border border-slate-200 bg-white px-2.5 py-1.5 print:px-2 print:py-1">
-							<dt class="text-[11px] text-muted print:text-[10.5px]">Izin</dt>
-							<dd class="font-semibold text-ink tabular-nums print:text-xs">{attendance.permit}</dd>
+						<div class="rounded border border-slate-200 bg-white px-2.5 py-1.5 print:px-2 print:py-0.5">
+							<dt class="text-[11px] text-muted print:text-[9.5px]">Izin</dt>
+							<dd class="font-semibold text-ink tabular-nums print:text-[11px]">{attendance.permit}</dd>
 						</div>
-						<div class="rounded border border-slate-200 bg-white px-2.5 py-1.5 print:px-2 print:py-1">
-							<dt class="text-[11px] text-muted print:text-[10.5px]">Tanpa Keterangan</dt>
-							<dd class="font-semibold text-ink tabular-nums print:text-xs">{attendance.absent}</dd>
+						<div class="rounded border border-slate-200 bg-white px-2.5 py-1.5 print:px-2 print:py-0.5">
+							<dt class="text-[11px] text-muted print:text-[9.5px]">Tanpa Keterangan</dt>
+							<dd class="font-semibold text-ink tabular-nums print:text-[11px]">{attendance.absent}</dd>
 						</div>
 					</dl>
 				</section>
@@ -444,21 +483,21 @@
 			{#if test.note || test.focus}
 				<div class={['space-y-3 print:grid print:gap-2 print:space-y-0', test.note && test.focus ? 'print:grid-cols-2' : 'print:grid-cols-1']}>
 					{#if test.note}
-						<section class="break-inside-avoid rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 print:px-3 print:py-1.5">
-							<h3 class="title text-brand text-base print:text-sm">Saran & pesan pelatih</h3>
-							<p class="mt-1.5 text-sm leading-relaxed whitespace-pre-wrap text-ink print:mt-1 print:text-xs print:leading-snug">{test.note}</p>
+						<section class="break-inside-avoid rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 print:px-2.5 print:py-1">
+							<h3 class="title text-brand text-base print:text-xs">Saran & pesan pelatih</h3>
+							<p class="mt-1.5 text-sm leading-relaxed whitespace-pre-wrap text-ink print:mt-0.5 print:text-[10.5px] print:leading-snug">{test.note}</p>
 						</section>
 					{/if}
 					{#if test.focus}
-						<section class="break-inside-avoid rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 print:px-3 print:py-1.5">
-							<h3 class="title text-brand text-base print:text-sm">Fokus periode berikutnya</h3>
-							<p class="mt-1.5 text-sm leading-relaxed whitespace-pre-wrap text-ink print:mt-1 print:text-xs print:leading-snug">{test.focus}</p>
+						<section class="break-inside-avoid rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 print:px-2.5 print:py-1">
+							<h3 class="title text-brand text-base print:text-xs">Fokus periode berikutnya</h3>
+							<p class="mt-1.5 text-sm leading-relaxed whitespace-pre-wrap text-ink print:mt-0.5 print:text-[10.5px] print:leading-snug">{test.focus}</p>
 						</section>
 					{/if}
 				</div>
 			{/if}
 
-			<div class="break-inside-avoid pt-2 text-right text-ink print:pt-1">Pelatih,<div class="h-12 print:h-6"></div><b>{test.coach || '....................'}</b></div>
+			<div class="break-inside-avoid pt-2 text-right text-ink print:pt-0.5 print:text-[10.5px]">Pelatih,<div class="h-12 print:h-6"></div><b>{test.coach || '....................'}</b></div>
 
 			<div class="flex gap-2 print:hidden">
 				<button class="btn-club font-display flex-1 py-3 text-lg" onclick={() => window.print()}>Cetak / simpan PDF</button>

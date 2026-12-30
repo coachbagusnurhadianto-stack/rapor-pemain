@@ -17,6 +17,14 @@ export const actions = {
 		if (parsedScale.length < 2 || uniqueValues.size !== parsedScale.length || parsedScale.some((item) => !item.label)) {
 			return fail(400, { error: 'Skala minimal 2 baris dengan angka unik dan keterangan.' });
 		}
+		const rawMeetings = text(f, 'meetingsPerMonth');
+		if (rawMeetings !== '') {
+			const meetings = Number(rawMeetings);
+			if (!Number.isInteger(meetings) || meetings < 1 || meetings > 62) {
+				return fail(400, { error: 'Jumlah pertemuan per bulan harus angka bulat antara 1 sampai 62.' });
+			}
+			settings.meetingsPerMonth = meetings;
+		}
 		if (isHex(text(f, 'color'))) settings.color = text(f, 'color');
 		if (isHex(text(f, 'accent'))) settings.accent = text(f, 'accent');
 		settings.autoText = text(f, 'autoText') === '1';

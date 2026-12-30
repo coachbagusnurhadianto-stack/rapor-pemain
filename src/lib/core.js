@@ -36,6 +36,7 @@ export const DEFAULTS = {
 	club: 'SSB Putra Mandiri',
 	address: 'Cimanggis - Bojong Gede',
 	coach: '',
+	meetingsPerMonth: 4,
 	color: '#17356b',
 	accent: '#c4202e',
 	autoText: true,
