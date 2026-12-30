@@ -54,15 +54,13 @@
 		if (groups.length <= 1) return [groups];
 		const weights = groups.map(([, list]) => list.length + 1.5);
 		const total = weights.reduce((sum, w) => sum + w, 0);
-		let bestSplit = 1;
-		let bestDiff = Infinity;
+		let bestSplit = groups.length - 1;
 		let running = 0;
 		for (let i = 0; i < groups.length - 1; i++) {
 			running += weights[i];
-			const diff = Math.abs(running - (total - running));
-			if (diff < bestDiff) {
-				bestDiff = diff;
+			if (running >= total - running) {
 				bestSplit = i + 1;
+				break;
 			}
 		}
 		return [groups.slice(0, bestSplit), groups.slice(bestSplit)];
