@@ -169,7 +169,7 @@
 			const m = formatMonthYear(t.date);
 			monthCounts.set(m, (monthCounts.get(m) ?? 0) + 1);
 		}
-		const journey = history
+		const rawJourney = history
 			.map((t) => {
 				const stats = testScaledAvg(t);
 				if (!stats) return null;
@@ -178,10 +178,23 @@
 					id: t.id,
 					label: formatMonthYear(t.date, (monthCounts.get(month) ?? 0) > 1),
 					value: formatIdNum(stats.value),
+					raw: stats.value,
+					max: stats.max,
 					current: t.id === test.id
 				};
 			})
-			.filter(Boolean)
+			.filter(Boolean);
+		const journey = rawJourney
+			.map((point, idx) => {
+				const prev = rawJourney[idx - 1];
+				let tone = 'base';
+				if (prev && prev.max === point.max) {
+					const diff = point.raw - prev.raw;
+					if (diff >= 0.05) tone = 'up';
+					else if (diff <= -0.05) tone = 'down';
+				}
+				return { ...point, tone };
+			})
 			.slice(-6);
 
 		const currText = formatIdNum(currentStats.value);
@@ -364,11 +377,11 @@
 						<table class="w-full min-w-[480px] border-collapse text-left text-xs print:min-w-0 print:text-[9.5px] print:leading-tight">
 							<thead class={colIndex > 0 ? 'hidden print:table-header-group' : ''}>
 								<tr class="bg-brand text-on-brand">
-									<th class="w-8 px-1.5 py-2 text-center font-semibold print:w-5 print:px-1 print:py-1">No</th>
-									<th class="px-2 py-2 font-semibold print:px-1 print:py-1">Aspek</th>
-									<th class="w-20 px-1.5 py-2 text-center font-semibold print:w-11 print:px-0.5 print:py-1 print:text-[8.5px]">Sebelumnya</th>
-									<th class="w-18 px-1.5 py-2 text-center font-semibold print:w-10 print:px-0.5 print:py-1 print:text-[8.5px]">Sekarang</th>
-									<th class="w-20 px-1.5 py-2 text-center font-semibold print:w-11 print:px-0.5 print:py-1 print:text-[8.5px]">Perubahan</th>
+									<th class="w-8 border-r px-1.5 py-2 text-center font-semibold print:w-5 print:px-1 print:py-1" style:border-color="var(--on-brand-line)">No</th>
+									<th class="border-r px-2 py-2 font-semibold print:px-1 print:py-1" style:border-color="var(--on-brand-line)">Aspek</th>
+									<th class="w-20 border-r px-1.5 py-2 text-center font-semibold print:w-11 print:px-0.5 print:py-1 print:text-[8.5px]" style:border-color="var(--on-brand-line)">Sebelumnya</th>
+									<th class="w-18 border-r px-1.5 py-2 text-center font-semibold print:w-10 print:px-0.5 print:py-1 print:text-[8.5px]" style:border-color="var(--on-brand-line)">Sekarang</th>
+									<th class="w-20 border-r px-1.5 py-2 text-center font-semibold print:w-11 print:px-0.5 print:py-1 print:text-[8.5px]" style:border-color="var(--on-brand-line)">Perubahan</th>
 									<th class="w-24 px-2 py-2 font-semibold print:w-14 print:px-1 print:py-1 print:text-[8.5px]">Predikat</th>
 								</tr>
 							</thead>
@@ -386,17 +399,17 @@
 									</tr>
 									{#each list as row, rowIndex (row.key)}
 										<tr class="border-b border-slate-100 even:bg-slate-50/50 print:border-slate-200">
-											<td class="px-1.5 py-1.5 text-center text-muted tabular-nums print:px-1 print:py-[2.5px]">{rowIndex + 1}</td>
-											<td class="px-2 py-1.5 text-ink print:px-1 print:py-[2.5px]">{row.score.name}</td>
-											<td class="px-1.5 py-1.5 text-center text-muted tabular-nums print:px-0.5 print:py-[2.5px]">
+											<td class="border-r border-slate-200 px-1.5 py-1.5 text-center text-muted tabular-nums print:border-slate-300 print:px-1 print:py-[2.5px]">{rowIndex + 1}</td>
+											<td class="border-r border-slate-200 px-2 py-1.5 text-ink print:border-slate-300 print:px-1 print:py-[2.5px]">{row.score.name}</td>
+											<td class="border-r border-slate-200 px-1.5 py-1.5 text-center text-muted tabular-nums print:border-slate-300 print:px-0.5 print:py-[2.5px]">
 												{row.before ? show(row.before) : '–'}
 											</td>
-											<td class="px-1.5 py-1.5 text-center font-semibold text-ink tabular-nums print:px-0.5 print:py-[2.5px]">
+											<td class="border-r border-slate-200 px-1.5 py-1.5 text-center font-semibold text-ink tabular-nums print:border-slate-300 print:px-0.5 print:py-[2.5px]">
 												{show(row.score)}
 											</td>
 											<td
 												class={[
-													'px-1.5 py-1.5 text-center tabular-nums print:px-0.5 print:py-[2.5px]',
+													'border-r border-slate-200 px-1.5 py-1.5 text-center tabular-nums print:border-slate-300 print:px-0.5 print:py-[2.5px]',
 													changeCell(row).tone === 'up'
 														? 'font-semibold text-[#14784a]'
 														: changeCell(row).tone === 'down'
@@ -445,7 +458,17 @@
 									<span class="ml-1 inline-flex flex-wrap items-center gap-x-1 gap-y-0.5">
 										{#each summary.journey as point, idx (point.id)}
 											{#if idx > 0}<span aria-hidden="true">→</span>{/if}
-											<span class={['tabular-nums', point.current ? 'font-semibold text-brand' : 'text-ink']}>
+											<span
+												class={[
+													'tabular-nums',
+													point.tone === 'up'
+														? 'font-semibold text-[#14784a]'
+														: point.tone === 'down'
+															? 'font-semibold text-red-600'
+															: 'text-ink',
+													point.current && 'underline decoration-brand underline-offset-2'
+												]}
+											>
 												{point.label} {point.value}
 											</span>
 										{/each}
