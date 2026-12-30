@@ -17,6 +17,10 @@
 	let clubName = $state('');
 	let address = $state('');
 	let coachName = $state('');
+	let phone = $state('');
+	let email = $state('');
+	let website = $state('');
+	let tagline = $state(DEFAULTS.tagline);
 	let meetingsPerMonth = $state('4');
 	let themeColor = $state(DEFAULTS.color);
 	let accentColor = $state(DEFAULTS.accent);
@@ -110,6 +114,10 @@
 		clubName = s.club;
 		address = s.address;
 		coachName = s.coach;
+		phone = s.phone ?? '';
+		email = s.email ?? '';
+		website = s.website ?? '';
+		tagline = s.tagline ?? DEFAULTS.tagline;
 		meetingsPerMonth = String(s.meetingsPerMonth ?? DEFAULTS.meetingsPerMonth);
 		themeColor = s.color;
 		accentColor = s.accent || DEFAULTS.accent;
@@ -125,6 +133,14 @@
 	$effect(() => {
 		accountUsername = data.user?.username ?? '';
 	});
+
+	const applyNavyGoldPreset = () => {
+		themeColor = '#0d1e38';
+		accentColor = '#c9a659';
+		autoText = true;
+		textColor = '#0d1e38';
+		mutedColor = '#475569';
+	};
 
 	const resetColors = () => {
 		themeColor = DEFAULTS.color;
@@ -201,6 +217,9 @@
 
 	function validateGeneral() {
 		if (!webName.trim()) return 'Nama web wajib diisi.';
+		if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+			return 'Format email tidak valid.';
+		}
 		const meetings = Number(String(meetingsPerMonth).trim());
 		if (!Number.isInteger(meetings) || meetings < 1 || meetings > 62) {
 			return 'Jumlah pertemuan per bulan harus angka bulat antara 1 sampai 62.';
@@ -435,7 +454,25 @@
 			</label>
 			<label class="label">
 				Nama coach default
-				<input class="input" name="coach" bind:value={coachName} placeholder="Nama pelatih" />
+				<input class="input" name="coach" bind:value={coachName} placeholder="Bagus Nurhadianto" />
+			</label>
+			<div class="grid gap-3 sm:grid-cols-2">
+				<label class="label">
+					Telepon (untuk kop rapor)
+					<input class="input" type="tel" name="phone" bind:value={phone} placeholder="+62 812-xxxx-xxxx" />
+				</label>
+				<label class="label">
+					Email (untuk kop rapor)
+					<input class="input" type="email" name="email" bind:value={email} placeholder="coach@domain.com" />
+				</label>
+			</div>
+			<label class="label">
+				Link website (opsional)
+				<input class="input" name="website" bind:value={website} placeholder="Kosongkan untuk pakai link web ini otomatis" />
+			</label>
+			<label class="label">
+				Tagline footer rapor
+				<input class="input" name="tagline" bind:value={tagline} placeholder={DEFAULTS.tagline} />
 			</label>
 			<label class="label">
 				Jumlah pertemuan per bulan
@@ -458,7 +495,10 @@
 						<p class="text-sm font-semibold text-ink">Warna tema & teks</p>
 						<p class="text-xs text-muted">Atur warna latar serta warna teks agar tetap mudah dibaca.</p>
 					</div>
-					<button type="button" class="btn px-2.5 py-1 text-xs" onclick={resetColors}>Reset default</button>
+					<div class="flex flex-wrap items-center gap-1.5">
+						<button type="button" class="btn px-2.5 py-1 text-xs" onclick={applyNavyGoldPreset}>Navy & Gold</button>
+						<button type="button" class="btn px-2.5 py-1 text-xs" onclick={resetColors}>Reset default</button>
+					</div>
 				</div>
 
 				<div class="grid gap-3 sm:grid-cols-2">

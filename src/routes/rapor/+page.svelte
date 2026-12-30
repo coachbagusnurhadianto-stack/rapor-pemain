@@ -1,12 +1,33 @@
 <script>
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import PlayerSelect from '#lib/PlayerSelect.svelte';
 	import Hero from '#lib/Hero.svelte';
-	import { bmi, compare, ratio, lines, parseScale, parseTemplate } from '#lib/core.js';
+	import CoachShield from '#lib/CoachShield.svelte';
+	import { bmi, compare, initials, ratio, lines, parseScale, parseTemplate, DEFAULTS } from '#lib/core.js';
 
 	let { data } = $props();
 
 	const settings = $derived(data.settings);
+	const kopTitle = $derived((settings.coach || settings.club || settings.web || 'Football Coach').toUpperCase());
+	const kopSubtitle = $derived((settings.web || 'Football Coach').toUpperCase());
+	const kopInitials = $derived(initials(settings.coach || settings.club || settings.web || 'FC') || 'FC');
+	const kopWebsite = $derived(String(settings.website ?? '').trim() || page.url.host);
+	const kopTagline = $derived((String(settings.tagline ?? '').trim() || DEFAULTS.tagline).toUpperCase());
+	const kopContacts = $derived(
+		[
+			settings.phone ? `Telepon: ${settings.phone}` : '',
+			settings.email ? `Email: ${settings.email}` : '',
+			kopWebsite ? `Web: ${kopWebsite}` : ''
+		].filter(Boolean)
+	);
+	const footerMeta = $derived(
+		[
+			settings.address,
+			settings.email ? `email: ${settings.email}` : '',
+			kopWebsite
+		].filter(Boolean)
+	);
 	const index = $derived.by(() => {
 		const i = data.tests.findIndex((t) => t.id === data.testId);
 		return i < 0 ? data.tests.length - 1 : i;
@@ -304,64 +325,96 @@
 {:else}
 	{#if !test}
 		<Hero title={data.player.name}>Belum ada penilaian</Hero>
+		<div class="px-5 pt-4">
+			<PlayerSelect players={data.players} value={data.player.id} path="/rapor" />
+		</div>
+		<div class="px-5 py-6">
+			<a class="btn-primary" href="/nilai?p={data.player.id}">Mulai nilai</a>
+		</div>
 	{:else}
-		<header class="bg-white px-6 pt-6 pb-4 text-ink print:px-0 print:pt-0 print:pb-2">
-			<div
-				class={settings.logo
-					? 'grid grid-cols-[52px_1fr_52px] items-center gap-3 px-2 sm:grid-cols-[76px_1fr_76px] sm:px-4 print:grid-cols-[72px_1fr_72px] print:px-6'
-					: 'px-2 text-center sm:px-4 print:px-6'}
-			>
+		<div class="relative bg-white print:flex print:min-h-[279mm] print:flex-col">
+			<!-- Watermark latar belakang -->
+			<div class="pointer-events-none fixed inset-0 z-0 hidden items-center justify-center print:flex" aria-hidden="true">
 				{#if settings.logo}
-					<div class="flex items-center justify-center">
-						<img
-							src={settings.logo}
-							alt="Logo {settings.club || settings.web}"
-							class="h-13 w-13 object-contain sm:h-18 sm:w-18 print:h-16 print:w-16"
-						/>
+					<img src={settings.logo} alt="" class="w-72 object-contain opacity-[0.06] grayscale" />
+				{:else}
+					<CoachShield initials={kopInitials} watermark class="w-72 opacity-50" />
+				{/if}
+			</div>
+
+			<header class="relative z-10 bg-white px-5 pt-6 pb-3 text-ink print:px-0 print:pt-0 print:pb-2">
+				<div class="flex items-center gap-4 px-1 sm:gap-5 sm:px-2 print:gap-5 print:px-2">
+					<div class="flex h-[74px] w-[66px] shrink-0 items-center justify-center sm:h-[86px] sm:w-[76px] print:h-[78px] print:w-[70px]">
+						{#if settings.logo}
+							<img
+								src={settings.logo}
+								alt="Logo {settings.coach || settings.club || settings.web}"
+								class="max-h-full max-w-full object-contain"
+							/>
+						{:else}
+							<CoachShield
+								initials={kopInitials}
+								brandColor={settings.color || DEFAULTS.color}
+								accentColor={settings.accent || DEFAULTS.accent}
+								class="h-full w-full"
+							/>
+						{/if}
 					</div>
-				{/if}
-				<div class="min-w-0 text-center">
-					<p class="font-display text-3xl leading-[1.05] font-bold tracking-tight text-brand sm:text-4xl print:text-[26px]">
-						{settings.club || settings.web}
-					</p>
-					{#if settings.club && settings.web && settings.web.toLowerCase() !== settings.club.toLowerCase()}
-						<p class="mt-0.5 text-sm font-medium text-ink print:text-xs">{settings.web}</p>
-					{/if}
-					{#if settings.address}
-						<p class="mt-0.5 text-xs text-muted print:text-[10.5px]">{settings.address}</p>
-					{/if}
+
+					<div class="min-w-0 flex-1 text-left">
+						<p
+							class="text-2xl leading-[1.08] font-bold tracking-wide text-brand sm:text-[28px] print:text-[25px]"
+							style="font-family: Georgia, 'Times New Roman', serif;"
+						>
+							{kopTitle}
+						</p>
+						<p class="mt-0.5 text-sm font-medium tracking-[0.22em] text-ink sm:text-base print:text-[13px]">
+							{kopSubtitle}
+						</p>
+						{#if kopContacts.length}
+							<p class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-snug text-muted print:mt-1 print:text-[9.5px]">
+								{#each kopContacts as item, idx (item)}
+									{#if idx > 0}<span class="text-slate-300" aria-hidden="true">|</span>{/if}
+									<span>{item}</span>
+								{/each}
+							</p>
+						{/if}
+						{#if settings.address}
+							<p class="mt-0.5 text-[11px] leading-snug text-muted print:text-[9.5px]">Alamat: {settings.address}</p>
+						{/if}
+					</div>
 				</div>
-				{#if settings.logo}
-					<div aria-hidden="true"></div>
+
+				<!-- Garis ganda dengan permata di tengah -->
+				<div class="mt-3.5 flex items-center gap-2.5 print:mt-2.5" aria-hidden="true">
+					<div class="flex flex-1 flex-col gap-[2px]">
+						<div class="h-[1.5px] w-full bg-club"></div>
+						<div class="h-[2.5px] w-full bg-brand"></div>
+					</div>
+					<div class="h-2.5 w-2.5 shrink-0 rotate-45 bg-club"></div>
+					<div class="flex flex-1 flex-col gap-[2px]">
+						<div class="h-[1.5px] w-full bg-club"></div>
+						<div class="h-[2.5px] w-full bg-brand"></div>
+					</div>
+				</div>
+
+				<h1 class="font-display mt-3 text-center text-2xl leading-tight font-bold tracking-wide text-ink print:mt-2 print:text-xl">
+					Rapor Perkembangan Pemain
+				</h1>
+			</header>
+
+			<div class="relative z-30 flex items-end gap-2 px-5 pt-2 print:hidden">
+				<div class="min-w-0 flex-1"><PlayerSelect players={data.players} value={data.player.id} path="/rapor" /></div>
+				{#if test}
+					<label class="label">Periode
+						<select class="input" value={test.id} onchange={(e) => goto(`/rapor?p=${data.player.id}&t=${e.currentTarget.value}`)}>
+							{#each data.tests as t (t.id)}<option value={t.id}>{t.date}</option>{/each}
+						</select>
+					</label>
 				{/if}
 			</div>
 
-			<div class="mt-3 flex flex-col gap-[2px] print:mt-1.5" aria-hidden="true">
-				<div class="h-[3px] w-full bg-brand"></div>
-				<div class="h-[1px] w-full bg-club"></div>
-			</div>
-
-			<h1 class="font-display mt-3 text-center text-2xl leading-tight font-bold tracking-wide text-ink print:mt-1.5 print:text-xl">
-				Rapor Perkembangan Pemain
-			</h1>
-		</header>
-	{/if}
-
-	<div class="flex items-end gap-2 px-6 pt-2 print:hidden">
-		<div class="min-w-0 flex-1"><PlayerSelect players={data.players} value={data.player.id} path="/rapor" /></div>
-		{#if test}
-			<label class="label">Periode
-				<select class="input" value={test.id} onchange={(e) => goto(`/rapor?p=${data.player.id}&t=${e.currentTarget.value}`)}>
-					{#each data.tests as t (t.id)}<option value={t.id}>{t.date}</option>{/each}
-				</select>
-			</label>
-		{/if}
-	</div>
-
-	{#if !test}
-		<div class="px-6 py-6"><a class="btn-primary" href="/nilai?p={data.player.id}">Mulai nilai</a></div>
-	{:else}
-		<article class="space-y-4 px-6 py-4 text-sm print:space-y-1.5 print:px-0 print:py-1.5 print:text-[11px]">
+			<article class="relative z-10 flex-1 space-y-4 px-5 py-4 text-sm print:space-y-1.5 print:px-0 print:py-1.5 print:text-[11px]">
 			<div class="grid grid-cols-3 gap-x-4 gap-y-2 border-b border-slate-200 pb-3 print:grid-cols-4 print:gap-x-3 print:gap-y-1 print:pb-1.5">
 				{#each bio as [key, value]}<div><div class="text-xs text-muted print:text-[10px]">{key}</div><div class="font-semibold text-ink">{value}</div></div>{/each}
 			</div>
@@ -557,7 +610,7 @@
 				</div>
 			{/if}
 
-			<div class="break-inside-avoid pt-8 text-right text-ink print:pt-12 print:text-[11px]">
+			<div class="break-inside-avoid pt-6 text-right text-ink print:pt-8 print:text-[11px]">
 				<p>Pelatih,</p>
 				<div class="h-20 print:h-16"></div>
 				<b>{test.coach || '....................'}</b>
@@ -568,5 +621,29 @@
 				<a class="btn" href="/nilai?p={data.player.id}&t={test.id}">Ubah nilai</a>
 			</div>
 		</article>
+
+			<footer class="relative z-10 mt-4 bg-white pb-4 print:mt-auto print:pb-0" aria-label="Footer rapor">
+				<div class="flex items-center gap-2 sm:gap-3">
+					<svg class="h-5 w-10 shrink-0 sm:w-20 print:w-24" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
+						<polygon points="0,0 84,0 92,12 84,24 0,24" fill="var(--brand)" />
+						<polygon points="0,0 90,0 98,12 90,24 84,24 92,12 84,0" fill="var(--club)" />
+					</svg>
+					<div class="min-w-0 flex-1 text-center">
+						<p class="text-[9.5px] leading-tight font-bold tracking-[0.08em] text-ink sm:text-[10.5px] print:text-[9.5px]">
+							{kopTagline}
+						</p>
+						{#if footerMeta.length}
+							<p class="mt-0.5 text-[9px] leading-tight text-muted sm:text-[10px] print:text-[8.5px]">
+								{footerMeta.join(' • ')}
+							</p>
+						{/if}
+					</div>
+					<svg class="h-5 w-10 shrink-0 sm:w-20 print:w-24" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
+						<polygon points="100,0 16,0 8,12 16,24 100,24" fill="var(--brand)" />
+						<polygon points="100,0 10,0 2,12 10,24 16,24 8,12 16,0" fill="var(--club)" />
+					</svg>
+				</div>
+			</footer>
+		</div>
 	{/if}
 {/if}

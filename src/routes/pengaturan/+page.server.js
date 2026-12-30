@@ -9,8 +9,13 @@ export const actions = {
 	general: async ({ request }) => {
 		const f = await request.formData();
 		const settings = await getSettings();
-		for (const key of ['web', 'club', 'address', 'coach', 'scale', 'fields']) settings[key] = text(f, key);
+		for (const key of ['web', 'club', 'address', 'coach', 'phone', 'email', 'website', 'tagline', 'scale', 'fields']) {
+			settings[key] = text(f, key);
+		}
 		if (!settings.web) return fail(400, { error: 'Nama web wajib diisi.' });
+		if (settings.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(settings.email)) {
+			return fail(400, { error: 'Format email tidak valid.' });
+		}
 		settings.scale = settings.scale.replace(/\r/g, '');
 		const parsedScale = parseScale(settings.scale);
 		const uniqueValues = new Set(parsedScale.map((item) => item.value));
