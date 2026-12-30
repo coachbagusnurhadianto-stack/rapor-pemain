@@ -421,6 +421,15 @@
 				{#each bio as [key, value]}<div><div class="text-xs text-muted print:text-[10px]">{key}</div><div class="font-semibold text-ink">{value}</div></div>{/each}
 			</div>
 
+			{#if scaleList.length}
+				<p class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted print:text-[10px]">
+					{#each scaleList as s, idx (s.value)}
+						{#if idx > 0}<span class="text-slate-300" aria-hidden="true">·</span>{/if}
+						<span class="tabular-nums"><b class="text-ink">{s.value}</b> = {s.label}</span>
+					{/each}
+				</p>
+			{/if}
+
 			<div class="space-y-0 print:grid print:grid-cols-2 print:items-start print:gap-3 print:space-y-0">
 				{#each groupColumns as colGroups, colIndex (colIndex)}
 					<div

@@ -21,6 +21,7 @@
 	let email = $state('');
 	let website = $state('');
 	let tagline = $state(DEFAULTS.tagline);
+	let limitMeetings = $state(true);
 	let meetingsPerMonth = $state('4');
 	let themeColor = $state(DEFAULTS.color);
 	let accentColor = $state(DEFAULTS.accent);
@@ -118,6 +119,7 @@
 		email = s.email ?? '';
 		website = s.website ?? '';
 		tagline = s.tagline ?? DEFAULTS.tagline;
+		limitMeetings = s.limitMeetings !== false;
 		meetingsPerMonth = String(s.meetingsPerMonth ?? DEFAULTS.meetingsPerMonth);
 		themeColor = s.color;
 		accentColor = s.accent || DEFAULTS.accent;
@@ -220,9 +222,11 @@
 		if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
 			return 'Format email tidak valid.';
 		}
-		const meetings = Number(String(meetingsPerMonth).trim());
-		if (!Number.isInteger(meetings) || meetings < 1 || meetings > 62) {
-			return 'Jumlah pertemuan per bulan harus angka bulat antara 1 sampai 62.';
+		if (limitMeetings) {
+			const meetings = Number(String(meetingsPerMonth).trim());
+			if (!Number.isInteger(meetings) || meetings < 1 || meetings > 62) {
+				return 'Jumlah pertemuan per bulan harus angka bulat antara 1 sampai 62.';
+			}
 		}
 		if (logoError) return logoError;
 		const validScales = scaleRows.filter((row) => String(row.value).trim() !== '' || row.label.trim() !== '');
@@ -474,21 +478,36 @@
 				Tagline footer rapor
 				<input class="input" name="tagline" bind:value={tagline} placeholder={DEFAULTS.tagline} />
 			</label>
-			<label class="label">
-				Jumlah pertemuan per bulan
-				<input
-					class="input max-w-[160px] tabular-nums"
-					type="number"
-					min="1"
-					max="62"
-					inputmode="numeric"
-					name="meetingsPerMonth"
-					bind:value={meetingsPerMonth}
-				/>
-				<span class="mt-1 block text-xs font-normal text-muted">
-					Dipakai sebagai batas maksimal total Hadir, Sakit, Izin, dan Tanpa Keterangan saat mengisi kehadiran.
-				</span>
-			</label>
+			<div class="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
+				<input type="hidden" name="limitMeetings" value={limitMeetings ? '1' : '0'} />
+				<label class="flex cursor-pointer items-start gap-2.5 text-sm">
+					<input type="checkbox" class="mt-0.5 h-4 w-4 accent-brand" bind:checked={limitMeetings} />
+					<span>
+						<span class="block font-medium text-ink">Batasi jumlah pertemuan per bulan</span>
+						<span class="block text-xs text-muted">
+							{#if limitMeetings}
+								Total Hadir, Sakit, Izin, dan Tanpa Keterangan dibatasi sesuai angka di bawah.
+							{:else}
+								Tidak dibatasi. Total pertemuan dihitung otomatis dari jumlah input.
+							{/if}
+						</span>
+					</span>
+				</label>
+				{#if limitMeetings}
+					<label class="label">
+						Jumlah pertemuan per bulan
+						<input
+							class="input max-w-[160px] tabular-nums"
+							type="number"
+							min="1"
+							max="62"
+							inputmode="numeric"
+							name="meetingsPerMonth"
+							bind:value={meetingsPerMonth}
+						/>
+					</label>
+				{/if}
+			</div>
 			<div class="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<div>

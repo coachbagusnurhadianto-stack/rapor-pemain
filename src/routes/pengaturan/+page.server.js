@@ -22,8 +22,9 @@ export const actions = {
 		if (parsedScale.length < 2 || uniqueValues.size !== parsedScale.length || parsedScale.some((item) => !item.label)) {
 			return fail(400, { error: 'Skala minimal 2 baris dengan angka unik dan keterangan.' });
 		}
+		settings.limitMeetings = text(f, 'limitMeetings') === '1';
 		const rawMeetings = text(f, 'meetingsPerMonth');
-		if (rawMeetings !== '') {
+		if (settings.limitMeetings && rawMeetings !== '') {
 			const meetings = Number(rawMeetings);
 			if (!Number.isInteger(meetings) || meetings < 1 || meetings > 62) {
 				return fail(400, { error: 'Jumlah pertemuan per bulan harus angka bulat antara 1 sampai 62.' });

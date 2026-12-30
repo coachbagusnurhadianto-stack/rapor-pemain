@@ -40,6 +40,7 @@ export const DEFAULTS = {
 	email: '',
 	website: '',
 	tagline: 'PROFESSIONAL FOOTBALL COACHING & TECHNICAL DEVELOPMENT',
+	limitMeetings: true,
 	meetingsPerMonth: 4,
 	color: '#17356b',
 	accent: '#c4202e',

@@ -28,22 +28,27 @@
 		const n = Number(String(raw ?? '').trim());
 		return Number.isInteger(n) && n >= 0 ? n : 0;
 	};
+	const limitMeetings = $derived(settings.limitMeetings !== false);
 	const maxMeetings = $derived(Math.max(1, Number(settings.meetingsPerMonth) || 4));
 	const attPresentVal = $derived(numOrZero(attPresent));
 	const attSickVal = $derived(numOrZero(attSick));
 	const attPermitVal = $derived(numOrZero(attPermit));
 	const attAbsentVal = $derived(numOrZero(attAbsent));
 	const attTotal = $derived(attPresentVal + attSickVal + attPermitVal + attAbsentVal);
-	const attRemaining = $derived(Math.max(0, maxMeetings - attTotal));
-	const attPercent = $derived(attTotal > 0 ? Math.round((attPresentVal / maxMeetings) * 100) : 0);
+	const attRemaining = $derived(limitMeetings ? Math.max(0, maxMeetings - attTotal) : Infinity);
+	const attDenom = $derived(limitMeetings ? maxMeetings : attTotal);
+	const attPercent = $derived(attDenom > 0 && attTotal > 0 ? Math.round((attPresentVal / attDenom) * 100) : 0);
 
 	const clampAttendance = (field, rawValue) => {
 		const others = attTotal - numOrZero(
 			field === 'present' ? attPresent : field === 'sick' ? attSick : field === 'permit' ? attPermit : attAbsent
 		);
-		const limit = Math.max(0, maxMeetings - others);
 		const trimmed = String(rawValue ?? '').trim();
-		const next = trimmed === '' ? '' : String(Math.min(Math.max(0, Math.floor(Number(trimmed) || 0)), limit));
+		const parsed = Math.max(0, Math.floor(Number(trimmed) || 0));
+		const next =
+			trimmed === ''
+				? ''
+				: String(limitMeetings ? Math.min(parsed, Math.max(0, maxMeetings - others)) : parsed);
 		if (field === 'present') attPresent = next;
 		else if (field === 'sick') attSick = next;
 		else if (field === 'permit') attPermit = next;
@@ -64,8 +69,8 @@
 			{ key: 'absent', name: 'attAbsent', label: 'Tanpa Ket.', value: attAbsent, val: attAbsentVal }
 		].map((f) => ({
 			...f,
-			locked: f.val === 0 && attRemaining === 0,
-			fieldMax: f.val + attRemaining
+			locked: limitMeetings && f.val === 0 && attRemaining === 0,
+			fieldMax: limitMeetings ? f.val + attRemaining : undefined
 		}))
 	);
 
@@ -130,7 +135,7 @@
 				}
 			}
 		}
-		if (attTotal > maxMeetings) {
+		if (limitMeetings && attTotal > maxMeetings) {
 			formError = `Total kehadiran tidak boleh melebihi ${maxMeetings} pertemuan per bulan.`;
 			cancel();
 			return;
@@ -202,16 +207,26 @@
 			<div class="flex flex-wrap items-start justify-between gap-2">
 				<div>
 					<h2 class="text-sm font-semibold text-ink">Kehadiran Latihan (opsional)</h2>
-					<p class="text-xs text-muted">Maksimal <b class="text-ink tabular-nums">{maxMeetings} pertemuan</b> sesuai pengaturan bulan ini.</p>
+					{#if limitMeetings}
+						<p class="text-xs text-muted">Maksimal <b class="text-ink tabular-nums">{maxMeetings} pertemuan</b> sesuai pengaturan bulan ini.</p>
+					{:else}
+						<p class="text-xs text-muted">Total pertemuan dihitung otomatis dari Hadir, Sakit, Izin, dan Tanpa Keterangan.</p>
+					{/if}
 				</div>
-				<span
-					class={[
-						'rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums',
-						attRemaining === 0 ? 'bg-brand text-on-brand' : 'bg-white text-muted border border-slate-200'
-					]}
-				>
-					{attRemaining === 0 ? `Penuh (${attTotal}/${maxMeetings})` : `Sisa ${attRemaining} dari ${maxMeetings}`}
-				</span>
+				{#if limitMeetings}
+					<span
+						class={[
+							'rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums',
+							attRemaining === 0 ? 'bg-brand text-on-brand' : 'bg-white text-muted border border-slate-200'
+						]}
+					>
+						{attRemaining === 0 ? `Penuh (${attTotal}/${maxMeetings})` : `Sisa ${attRemaining} dari ${maxMeetings}`}
+					</span>
+				{:else}
+					<span class="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-xs font-semibold text-muted tabular-nums">
+						Total {attTotal} pertemuan
+					</span>
+				{/if}
 			</div>
 			<div class="grid grid-cols-2 gap-3">
 				<label class="label text-xs">Tgl mulai<input class="input text-sm" type="date" name="attFrom" bind:value={attFrom} /></label>
@@ -247,7 +262,7 @@
 							<button
 								type="button"
 								aria-label="Tambah {f.label}"
-								disabled={f.locked || attRemaining === 0}
+								disabled={f.locked || (limitMeetings && attRemaining === 0)}
 								onclick={() => stepAttendance(f.key, 1)}
 								class="flex h-10 w-8 shrink-0 cursor-pointer items-center justify-center text-base font-semibold text-ink hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
 							>
@@ -259,8 +274,8 @@
 			</div>
 			{#if attTotal > 0}
 				<p class="rounded-md bg-white px-3 py-2 text-xs text-muted">
-					Hadir <b class="text-brand tabular-nums">{attPresentVal} dari {maxMeetings}</b> pertemuan (<b class="tabular-nums">{attPercent}%</b>)
-					{#if attRemaining > 0} · <span class="tabular-nums">{attRemaining} belum terisi</span>{/if}
+					Hadir <b class="text-brand tabular-nums">{attPresentVal} dari {attDenom}</b> pertemuan (<b class="tabular-nums">{attPercent}%</b>)
+					{#if limitMeetings && attRemaining > 0} · <span class="tabular-nums">{attRemaining} belum terisi</span>{/if}
 				</p>
 			{/if}
 		</section>

@@ -57,9 +57,10 @@ export const actions = {
 		if ([present, sick, permit, absent].some((n) => n < 0)) {
 			return fail(400, { error: 'Jumlah kehadiran harus berupa angka bulat 0 atau lebih.' });
 		}
+		const limitMeetings = settings.limitMeetings !== false;
 		const maxMeetings = Math.max(1, Number(settings.meetingsPerMonth) || 4);
 		const attTotal = present + sick + permit + absent;
-		if (attTotal > maxMeetings) {
+		if (limitMeetings && attTotal > maxMeetings) {
 			return fail(400, { error: `Total kehadiran tidak boleh melebihi ${maxMeetings} pertemuan per bulan.` });
 		}
 		if (attFrom && attTo && attFrom > attTo) {
