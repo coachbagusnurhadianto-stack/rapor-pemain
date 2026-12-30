@@ -548,7 +548,11 @@
 				</div>
 			{/if}
 
-			<div class="break-inside-avoid pt-2 text-right text-ink print:pt-0.5 print:text-[10.5px]">Pelatih,<div class="h-12 print:h-6"></div><b>{test.coach || '....................'}</b></div>
+			<div class="break-inside-avoid pt-8 text-right text-ink print:pt-12 print:text-[11px]">
+				<p>Pelatih,</p>
+				<div class="h-20 print:h-16"></div>
+				<b>{test.coach || '....................'}</b>
+			</div>
 
 			<div class="flex gap-2 print:hidden">
 				<button class="btn-club font-display flex-1 py-3 text-lg" onclick={() => window.print()}>Cetak / simpan PDF</button>
