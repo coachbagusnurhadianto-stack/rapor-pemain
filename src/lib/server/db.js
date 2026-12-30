@@ -20,8 +20,12 @@ function connect() {
 			[
 				'CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL)',
 				'CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, name TEXT NOT NULL, sport TEXT NOT NULL, data TEXT NOT NULL)',
-				'CREATE TABLE IF NOT EXISTS tests (id TEXT PRIMARY KEY, player_id TEXT NOT NULL, sport TEXT NOT NULL, date TEXT NOT NULL, coach TEXT NOT NULL, note TEXT NOT NULL, focus TEXT NOT NULL, scores TEXT NOT NULL, attendance TEXT NOT NULL DEFAULT \'{}\')',
-				'CREATE INDEX IF NOT EXISTS tests_player ON tests (player_id, sport, date)'
+				"CREATE TABLE IF NOT EXISTS tests (id TEXT PRIMARY KEY, player_id TEXT NOT NULL, sport TEXT NOT NULL, date TEXT NOT NULL, coach TEXT NOT NULL, note TEXT NOT NULL, focus TEXT NOT NULL, scores TEXT NOT NULL, attendance TEXT NOT NULL DEFAULT '{}')",
+				'CREATE INDEX IF NOT EXISTS tests_player ON tests (player_id, sport, date)',
+				'CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY CHECK (id = 1), username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, updated_at TEXT NOT NULL)',
+				'CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL)',
+				'CREATE INDEX IF NOT EXISTS sessions_expires ON sessions (expires_at)',
+				'CREATE TABLE IF NOT EXISTS login_attempts (key TEXT PRIMARY KEY, count INTEGER NOT NULL, locked_until INTEGER NOT NULL, updated_at INTEGER NOT NULL)'
 			],
 			'write'
 		);
@@ -41,10 +45,114 @@ export async function getSettings() {
 	return { ...DEFAULTS, ...(rows[0] ? JSON.parse(rows[0].json) : {}) };
 }
 
+export async function getPublicSettings() {
+	try {
+		const s = await getSettings();
+		return {
+			web: s.web,
+			club: s.club,
+			address: s.address,
+			color: s.color,
+			accent: s.accent,
+			autoText: s.autoText,
+			onBrand: s.onBrand,
+			onClub: s.onClub,
+			textColor: s.textColor,
+			mutedColor: s.mutedColor,
+			logo: s.logo
+		};
+	} catch {
+		return {
+			web: DEFAULTS.web,
+			club: DEFAULTS.club,
+			address: DEFAULTS.address,
+			color: DEFAULTS.color,
+			accent: DEFAULTS.accent,
+			autoText: DEFAULTS.autoText,
+			onBrand: DEFAULTS.onBrand,
+			onClub: DEFAULTS.onClub,
+			textColor: DEFAULTS.textColor,
+			mutedColor: DEFAULTS.mutedColor,
+			logo: DEFAULTS.logo
+		};
+	}
+}
+
 const SETTINGS_SQL =
 	'INSERT INTO settings (id, json) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json';
 export const saveSettings = (s) => run(SETTINGS_SQL, [JSON.stringify(s)]);
 
+// --- Auth storage ---
+export const getAdminUser = async () => {
+	const { rows } = await run('SELECT id, username, password_hash, updated_at FROM users WHERE id = 1');
+	if (!rows[0]) return null;
+	return {
+		id: Number(rows[0].id),
+		username: String(rows[0].username),
+		passwordHash: String(rows[0].password_hash),
+		updatedAt: String(rows[0].updated_at)
+	};
+};
+
+export const upsertAdminUser = ({ username, passwordHash }) =>
+	run(
+		'INSERT INTO users (id, username, password_hash, updated_at) VALUES (1, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET username = excluded.username, password_hash = excluded.password_hash, updated_at = excluded.updated_at',
+		[username, passwordHash, new Date().toISOString()]
+	);
+
+export const createSessionRecord = ({ tokenHash, userId, expiresAt }) =>
+	run(
+		'INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)',
+		[tokenHash, userId, expiresAt, Date.now()]
+	);
+
+export const getSessionRecord = async (tokenHash) => {
+	const { rows } = await run(
+		'SELECT s.token_hash, s.user_id, s.expires_at, u.username FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?',
+		[tokenHash]
+	);
+	if (!rows[0]) return null;
+	return {
+		tokenHash: String(rows[0].token_hash),
+		userId: Number(rows[0].user_id),
+		expiresAt: Number(rows[0].expires_at),
+		username: String(rows[0].username)
+	};
+};
+
+export const deleteSessionRecord = (tokenHash) =>
+	run('DELETE FROM sessions WHERE token_hash = ?', [tokenHash]);
+
+export const deleteOtherSessions = (userId, keepTokenHash = '') =>
+	run('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?', [userId, keepTokenHash]);
+
+export const purgeExpiredSessions = (now = Date.now()) =>
+	run('DELETE FROM sessions WHERE expires_at <= ?', [now]);
+
+export const getLoginAttempt = async (key) => {
+	const { rows } = await run(
+		'SELECT key, count, locked_until, updated_at FROM login_attempts WHERE key = ?',
+		[key]
+	);
+	if (!rows[0]) return null;
+	return {
+		key: String(rows[0].key),
+		count: Number(rows[0].count),
+		lockedUntil: Number(rows[0].locked_until),
+		updatedAt: Number(rows[0].updated_at)
+	};
+};
+
+export const saveLoginAttempt = ({ key, count, lockedUntil, updatedAt }) =>
+	run(
+		'INSERT INTO login_attempts (key, count, locked_until, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET count = excluded.count, locked_until = excluded.locked_until, updated_at = excluded.updated_at',
+		[key, count, lockedUntil, updatedAt]
+	);
+
+export const clearLoginAttempt = (key) =>
+	run('DELETE FROM login_attempts WHERE key = ?', [key]);
+
+// --- Players & Tests ---
 const toPlayer = (r) => ({ id: r.id, name: r.name, sport: r.sport, data: JSON.parse(r.data) });
 const toTest = (r) => {
 	let attendance = null;

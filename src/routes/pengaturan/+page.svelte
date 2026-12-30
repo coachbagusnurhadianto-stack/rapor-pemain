@@ -2,7 +2,7 @@
 	import { enhance } from '$app/forms';
 	import Hero from '#lib/Hero.svelte';
 	import Spinner from '#lib/Spinner.svelte';
-	import { lines, parseScale, parseTemplate } from '#lib/core.js';
+	import { DEFAULTS, lines, parseScale, parseTemplate, resolveTextTheme } from '#lib/core.js';
 
 	let { data, form } = $props();
 	const s = $derived(data.settings);
@@ -17,13 +17,40 @@
 	let clubName = $state('');
 	let address = $state('');
 	let coachName = $state('');
-	let themeColor = $state('#17356b');
-	let accentColor = $state('#c4202e');
+	let themeColor = $state(DEFAULTS.color);
+	let accentColor = $state(DEFAULTS.accent);
+	let autoText = $state(true);
+	let onBrandColor = $state(DEFAULTS.onBrand);
+	let onClubColor = $state(DEFAULTS.onClub);
+	let textColor = $state(DEFAULTS.textColor);
+	let mutedColor = $state(DEFAULTS.mutedColor);
 	let scaleRows = $state([]);
 	let fieldRows = $state([]);
 	let logoError = $state('');
 	let generalError = $state('');
 	let savingGeneral = $state(false);
+
+	// Account settings state
+	let accountUsername = $state('');
+	let currentPassword = $state('');
+	let newPassword = $state('');
+	let confirmPassword = $state('');
+	let accountError = $state('');
+	let savingAccount = $state(false);
+
+	const previewTheme = $derived(
+		resolveTextTheme({
+			color: themeColor,
+			accent: accentColor,
+			autoText,
+			onBrand: onBrandColor,
+			onClub: onClubColor,
+			textColor,
+			mutedColor
+		})
+	);
+
+	const formatRatio = (ratio) => `${ratio.toFixed(1)}:1`;
 
 	// Structured state for sport template builder
 	let newSportName = $state('');
@@ -83,10 +110,29 @@
 		address = s.address;
 		coachName = s.coach;
 		themeColor = s.color;
-		accentColor = s.accent || '#c4202e';
+		accentColor = s.accent || DEFAULTS.accent;
+		autoText = s.autoText !== false;
+		onBrandColor = s.onBrand || DEFAULTS.onBrand;
+		onClubColor = s.onClub || DEFAULTS.onClub;
+		textColor = s.textColor || DEFAULTS.textColor;
+		mutedColor = s.mutedColor || DEFAULTS.mutedColor;
 		scaleRows = toScaleRows(s.scale);
 		fieldRows = toFieldRows(s.fields);
 	});
+
+	$effect(() => {
+		accountUsername = data.user?.username ?? '';
+	});
+
+	const resetColors = () => {
+		themeColor = DEFAULTS.color;
+		accentColor = DEFAULTS.accent;
+		autoText = true;
+		onBrandColor = DEFAULTS.onBrand;
+		onClubColor = DEFAULTS.onClub;
+		textColor = DEFAULTS.textColor;
+		mutedColor = DEFAULTS.mutedColor;
+	};
 
 	$effect(() => {
 		if (adding) {
@@ -200,6 +246,41 @@
 		savingGeneral = true;
 		return async ({ update }) => {
 			savingGeneral = false;
+			await update({ reset: false });
+		};
+	};
+
+	const submitAccount = ({ cancel }) => {
+		accountError = '';
+		const cleanUser = accountUsername.trim().toLowerCase();
+		if (!/^[a-z0-9._-]{3,32}$/.test(cleanUser)) {
+			accountError = 'Username harus 3–32 karakter (huruf kecil, angka, titik, garis bawah, atau tanda hubung).';
+			cancel();
+			return;
+		}
+		if (!currentPassword) {
+			accountError = 'Password saat ini wajib diisi.';
+			cancel();
+			return;
+		}
+		if (newPassword && newPassword.length < 8) {
+			accountError = 'Password baru minimal 8 karakter.';
+			cancel();
+			return;
+		}
+		if (newPassword && newPassword !== confirmPassword) {
+			accountError = 'Konfirmasi password baru tidak cocok.';
+			cancel();
+			return;
+		}
+		savingAccount = true;
+		return async ({ result, update }) => {
+			savingAccount = false;
+			if (result.type === 'success') {
+				currentPassword = '';
+				newPassword = '';
+				confirmPassword = '';
+			}
 			await update({ reset: false });
 		};
 	};
@@ -350,34 +431,133 @@
 				Nama coach default
 				<input class="input" name="coach" bind:value={coachName} placeholder="Nama pelatih" />
 			</label>
-			<div class="space-y-2.5">
+			<div class="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<div>
+						<p class="text-sm font-semibold text-ink">Warna tema & teks</p>
+						<p class="text-xs text-muted">Atur warna latar serta warna teks agar tetap mudah dibaca.</p>
+					</div>
+					<button type="button" class="btn px-2.5 py-1 text-xs" onclick={resetColors}>Reset default</button>
+				</div>
+
 				<div class="grid gap-3 sm:grid-cols-2">
 					<label class="label">
 						Warna utama
 						<div class="mt-1 flex items-center gap-3">
 							<input class="h-11 w-16 cursor-pointer rounded-md border border-slate-300 bg-white p-1" type="color" name="color" bind:value={themeColor} />
-							<span class="font-mono text-sm text-slate-600">{themeColor}</span>
+							<span class="font-mono text-sm text-muted">{themeColor}</span>
 						</div>
 					</label>
 					<label class="label">
 						Warna aksen
 						<div class="mt-1 flex items-center gap-3">
 							<input class="h-11 w-16 cursor-pointer rounded-md border border-slate-300 bg-white p-1" type="color" name="accent" bind:value={accentColor} />
-							<span class="font-mono text-sm text-slate-600">{accentColor}</span>
+							<span class="font-mono text-sm text-muted">{accentColor}</span>
 						</div>
 					</label>
 				</div>
-				<div
-					class="relative overflow-hidden rounded-lg px-4 py-3 text-white"
-					style:background-color={themeColor}
-				>
+
+				<input type="hidden" name="autoText" value={autoText ? '1' : '0'} />
+				<label class="flex cursor-pointer items-start gap-2.5 rounded-md border border-slate-200 bg-white px-3 py-2.5 text-sm">
+					<input type="checkbox" class="mt-0.5 h-4 w-4 accent-brand" bind:checked={autoText} />
+					<span>
+						<span class="block font-medium text-ink">Warna teks otomatis di atas warna tema</span>
+						<span class="block text-xs text-muted">
+							Background gelap otomatis memakai teks terang, background terang memakai teks gelap.
+						</span>
+					</span>
+				</label>
+
+				{#if autoText}
+					<div class="grid gap-2 text-xs sm:grid-cols-2">
+						<div class="flex items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2">
+							<span class="text-muted">Teks di warna utama</span>
+							<span class="font-mono font-semibold text-ink">{previewTheme.onBrand} · {formatRatio(previewTheme.brandContrast)}</span>
+						</div>
+						<div class="flex items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2">
+							<span class="text-muted">Teks di warna aksen</span>
+							<span class="font-mono font-semibold text-ink">{previewTheme.onClub} · {formatRatio(previewTheme.clubContrast)}</span>
+						</div>
+					</div>
+				{:else}
+					<div class="grid gap-3 sm:grid-cols-2">
+						<label class="label">
+							Teks di atas warna utama
+							<div class="mt-1 flex items-center gap-3">
+								<input class="h-11 w-16 cursor-pointer rounded-md border border-slate-300 bg-white p-1" type="color" name="onBrand" bind:value={onBrandColor} />
+								<span class="font-mono text-xs text-muted">
+									{onBrandColor} · {formatRatio(previewTheme.brandContrast)}
+								</span>
+							</div>
+							{#if previewTheme.brandContrast < 4.5}
+								<span class="mt-1 block text-xs text-amber-700">Kontras rendah (&lt; 4.5:1), teks mungkin sulit dibaca.</span>
+							{/if}
+						</label>
+						<label class="label">
+							Teks di atas warna aksen
+							<div class="mt-1 flex items-center gap-3">
+								<input class="h-11 w-16 cursor-pointer rounded-md border border-slate-300 bg-white p-1" type="color" name="onClub" bind:value={onClubColor} />
+								<span class="font-mono text-xs text-muted">
+									{onClubColor} · {formatRatio(previewTheme.clubContrast)}
+								</span>
+							</div>
+							{#if previewTheme.clubContrast < 4.5}
+								<span class="mt-1 block text-xs text-amber-700">Kontras rendah (&lt; 4.5:1), teks mungkin sulit dibaca.</span>
+							{/if}
+						</label>
+					</div>
+				{/if}
+
+				<div class="grid gap-3 border-t border-slate-200/80 pt-3 sm:grid-cols-2">
+					<label class="label">
+						Warna teks utama
+						<div class="mt-1 flex items-center gap-3">
+							<input class="h-11 w-16 cursor-pointer rounded-md border border-slate-300 bg-white p-1" type="color" name="textColor" bind:value={textColor} />
+							<span class="font-mono text-xs text-muted">{textColor} · {formatRatio(previewTheme.inkContrast)}</span>
+						</div>
+						{#if previewTheme.inkContrast < 4.5}
+							<span class="mt-1 block text-xs text-amber-700">Kontras rendah di latar putih (&lt; 4.5:1).</span>
+						{/if}
+					</label>
+					<label class="label">
+						Warna teks sekunder
+						<div class="mt-1 flex items-center gap-3">
+							<input class="h-11 w-16 cursor-pointer rounded-md border border-slate-300 bg-white p-1" type="color" name="mutedColor" bind:value={mutedColor} />
+							<span class="font-mono text-xs text-muted">{mutedColor} · {formatRatio(previewTheme.mutedContrast)}</span>
+						</div>
+						{#if previewTheme.mutedContrast < 4.5}
+							<span class="mt-1 block text-xs text-amber-700">Kontras rendah di latar putih (&lt; 4.5:1).</span>
+						{/if}
+					</label>
+				</div>
+
+				<div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
 					<div
-						class="pointer-events-none absolute -top-4 -right-5 h-[160%] w-10 rotate-[24deg]"
-						style:background-color={accentColor}
-						aria-hidden="true"
-					></div>
-					<p class="relative text-xs text-white/75">Pratinjau warna</p>
-					<p class="font-display relative text-xl leading-tight font-bold">{clubName || webName || 'Rapor Pemain'}</p>
+						class="relative overflow-hidden px-4 py-3"
+						style:background-color={previewTheme.brand}
+						style:color={previewTheme.onBrand}
+					>
+						<div
+							class="pointer-events-none absolute -top-4 -right-5 h-[160%] w-12 rotate-[24deg]"
+							style:background-color={previewTheme.club}
+							aria-hidden="true"
+						></div>
+						<p class="relative text-xs" style:color={previewTheme.onBrandMuted}>Pratinjau header & warna teks</p>
+						<p class="font-display relative text-xl leading-tight font-bold">{clubName || webName || 'Rapor Pemain'}</p>
+					</div>
+					<div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+						<div>
+							<p class="text-sm font-semibold" style:color={previewTheme.ink}>Contoh teks utama</p>
+							<p class="text-xs" style:color={previewTheme.muted}>Contoh teks sekunder atau label form</p>
+						</div>
+						<span
+							class="rounded-md px-3 py-1.5 text-xs font-semibold"
+							style:background-color={previewTheme.club}
+							style:color={previewTheme.onClub}
+						>
+							Tombol aksen
+						</span>
+					</div>
 				</div>
 			</div>
 			<div class="space-y-1.5">
@@ -637,6 +817,45 @@
 				</button>
 			</form>
 		{/if}
+	</section>
+
+	<section class="card space-y-4">
+		<div class="flex flex-wrap items-start justify-between gap-2">
+			<div>
+				<h2 class="title">Akun login</h2>
+				<p class="mt-0.5 text-xs text-muted">Masuk sebagai <b class="text-ink">{data.user?.username ?? 'coach'}</b>. Ubah username atau password admin di sini.</p>
+			</div>
+			<form method="POST" action="/logout">
+				<button type="submit" class="btn-danger px-3 py-1.5 text-xs">Keluar</button>
+			</form>
+		</div>
+
+		<form method="POST" action="?/account" novalidate {@attach enhance(submitAccount)} class="space-y-3 border-t border-slate-200 pt-3">
+			<label class="label">
+				Username
+				<input class="input" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" bind:value={accountUsername} required />
+			</label>
+			<label class="label">
+				Password saat ini <span class="text-club">*</span>
+				<input class="input" type="password" name="currentPassword" autocomplete="current-password" bind:value={currentPassword} required />
+			</label>
+			<div class="grid gap-3 sm:grid-cols-2">
+				<label class="label">
+					Password baru (opsional)
+					<input class="input" type="password" name="newPassword" autocomplete="new-password" placeholder="Min. 8 karakter" bind:value={newPassword} />
+				</label>
+				<label class="label">
+					Ulangi password baru
+					<input class="input" type="password" name="confirmPassword" autocomplete="new-password" placeholder="Ulangi password baru" bind:value={confirmPassword} />
+				</label>
+			</div>
+			{#if accountError}
+				<p role="alert" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">{accountError}</p>
+			{/if}
+			<button type="submit" disabled={savingAccount} class="btn-primary h-11 disabled:opacity-60">
+				{#if savingAccount}<Spinner /><span>Menyimpan...</span>{:else}Perbarui akun{/if}
+			</button>
+		</form>
 	</section>
 
 	<section class="card space-y-3">

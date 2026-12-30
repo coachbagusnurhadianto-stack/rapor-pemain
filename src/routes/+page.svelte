@@ -206,7 +206,7 @@
 				</div>
 			</details>
 			{#if !p.assessed}
-				<a class="btn border-club bg-club absolute top-3.5 right-6 text-white [details[open]~&]:hidden" href="/nilai?p={p.id}">Nilai</a>
+				<a class="btn-club absolute top-3.5 right-6 [details[open]~&]:hidden" href="/nilai?p={p.id}">Nilai</a>
 			{/if}
 		</article>
 	{/each}

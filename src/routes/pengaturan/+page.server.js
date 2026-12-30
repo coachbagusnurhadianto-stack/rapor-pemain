@@ -1,6 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { getPlayers, getSettings, saveSettings, importAll } from '#lib/server/db.js';
-import { DEFAULTS, parseScale, parseTemplate } from '#lib/core.js';
+import { SESSION_COOKIE, updateAdminCredentials } from '#lib/server/auth.js';
+import { DEFAULTS, isHex, parseScale, parseTemplate } from '#lib/core.js';
 
 const text = (f, key) => String(f.get(key) ?? '').trim();
 
@@ -16,8 +17,14 @@ export const actions = {
 		if (parsedScale.length < 2 || uniqueValues.size !== parsedScale.length || parsedScale.some((item) => !item.label)) {
 			return fail(400, { error: 'Skala minimal 2 baris dengan angka unik dan keterangan.' });
 		}
-		if (/^#[0-9a-f]{6}$/i.test(text(f, 'color'))) settings.color = text(f, 'color');
-		if (/^#[0-9a-f]{6}$/i.test(text(f, 'accent'))) settings.accent = text(f, 'accent');
+		if (isHex(text(f, 'color'))) settings.color = text(f, 'color');
+		if (isHex(text(f, 'accent'))) settings.accent = text(f, 'accent');
+		settings.autoText = text(f, 'autoText') === '1';
+		if (isHex(text(f, 'onBrand'))) settings.onBrand = text(f, 'onBrand');
+		if (isHex(text(f, 'onClub'))) settings.onClub = text(f, 'onClub');
+		if (isHex(text(f, 'textColor'))) settings.textColor = text(f, 'textColor');
+		if (isHex(text(f, 'mutedColor'))) settings.mutedColor = text(f, 'mutedColor');
+
 		const logo = f.get('logo');
 		if (logo instanceof File && logo.size) {
 			if (!['image/png', 'image/jpeg', 'image/webp'].includes(logo.type) || logo.size > 300_000)
@@ -26,6 +33,38 @@ export const actions = {
 		}
 		await saveSettings(settings);
 		return { message: 'Pengaturan disimpan.' };
+	},
+
+	account: async ({ request, cookies }) => {
+		const f = await request.formData();
+		const newUsername = text(f, 'username');
+		const currentPassword = String(f.get('currentPassword') ?? '');
+		const newPassword = String(f.get('newPassword') ?? '');
+		const confirmPassword = String(f.get('confirmPassword') ?? '');
+
+		if (!currentPassword) {
+			return fail(400, { error: 'Password saat ini wajib diisi.' });
+		}
+		if (newPassword && newPassword !== confirmPassword) {
+			return fail(400, { error: 'Konfirmasi password baru tidak cocok.' });
+		}
+
+		const result = await updateAdminCredentials({
+			currentPassword,
+			newUsername,
+			newPassword,
+			keepRawToken: cookies.get(SESSION_COOKIE)
+		});
+
+		if (!result.ok) {
+			return fail(400, { error: result.error });
+		}
+
+		return {
+			message: result.passwordChanged
+				? 'Akun login dan password diperbarui. Sesi perangkat lain telah dikeluarkan.'
+				: 'Username diperbarui.'
+		};
 	},
 
 	template: async ({ request }) => {

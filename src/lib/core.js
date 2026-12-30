@@ -38,11 +38,80 @@ export const DEFAULTS = {
 	coach: '',
 	color: '#17356b',
 	accent: '#c4202e',
+	autoText: true,
+	onBrand: '#ffffff',
+	onClub: '#ffffff',
+	textColor: '#101828',
+	mutedColor: '#475569',
 	logo: '',
 	scale: '4=Baik Sekali\n3=Baik\n2=Rata-rata\n1=Kurang',
 	fields: 'Nama Panggilan\nTempat/Tgl. Lahir\nKelompok Umur\nPosisi\nTB (cm)\nBB (kg)\nKaki Dominan\nNomor Punggung',
 	sports: { 'Sepak Bola': FOOTBALL }
 };
+
+export const isHex = (value) => /^#[0-9a-f]{6}$/i.test(String(value ?? '').trim());
+
+const hexToRgb = (hex) => {
+	const clean = isHex(hex) ? hex.trim() : '#17356b';
+	return [
+		parseInt(clean.slice(1, 3), 16),
+		parseInt(clean.slice(3, 5), 16),
+		parseInt(clean.slice(5, 7), 16)
+	];
+};
+
+const toLinear = (channel) => {
+	const c = channel / 255;
+	return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
+
+/** Luminans relatif WCAG 2.1 (0 = hitam, 1 = putih) */
+export function luminance(hex) {
+	const [r, g, b] = hexToRgb(hex);
+	return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+}
+
+/** Rasio kontras WCAG antara dua warna hex */
+export function contrastRatio(hexA, hexB) {
+	const l1 = luminance(hexA);
+	const l2 = luminance(hexB);
+	return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+/** Pilih teks terang atau gelap dengan kontras tertinggi */
+export function contrastText(bgHex, light = '#ffffff', dark = '#101828') {
+	return contrastRatio(bgHex, light) >= contrastRatio(bgHex, dark) ? light : dark;
+}
+
+export function alphaColor(hex, alpha) {
+	const [r, g, b] = hexToRgb(hex);
+	return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+/** Hitung warna teks efektif berdasarkan pengaturan otomatis atau manual */
+export function resolveTextTheme(settings) {
+	const brand = isHex(settings?.color) ? settings.color : DEFAULTS.color;
+	const club = isHex(settings?.accent) ? settings.accent : DEFAULTS.accent;
+	const auto = settings?.autoText !== false;
+	const onBrand = auto || !isHex(settings?.onBrand) ? contrastText(brand) : settings.onBrand;
+	const onClub = auto || !isHex(settings?.onClub) ? contrastText(club) : settings.onClub;
+	const ink = isHex(settings?.textColor) ? settings.textColor : DEFAULTS.textColor;
+	const muted = isHex(settings?.mutedColor) ? settings.mutedColor : DEFAULTS.mutedColor;
+	return {
+		brand,
+		club,
+		onBrand,
+		onBrandMuted: alphaColor(onBrand, 0.78),
+		onBrandLine: alphaColor(onBrand, 0.24),
+		onClub,
+		ink,
+		muted,
+		brandContrast: contrastRatio(brand, onBrand),
+		clubContrast: contrastRatio(club, onClub),
+		inkContrast: contrastRatio('#ffffff', ink),
+		mutedContrast: contrastRatio('#ffffff', muted)
+	};
+}
 
 export const lines = (text) =>
 	String(text ?? '').split('\n').map((l) => l.trim()).filter(Boolean);

@@ -1,15 +1,26 @@
 <script>
 	import '../app.css';
 	import { navigating, page } from '$app/state';
+	import { resolveTextTheme } from '#lib/core.js';
 
 	let { data, children } = $props();
 	const menu = [['/', 'Skuad'], ['/rapor', 'Rapor'], ['/pengaturan', 'Settings']];
 	const current = $derived(page.url.pathname === '/nilai' ? '/' : page.url.pathname);
+	const theme = $derived(resolveTextTheme(data.settings));
 </script>
 
 <svelte:head><title>{data.settings.web}</title></svelte:head>
 
-<div style:--brand={data.settings.color} style:--club={data.settings.accent}>
+<div
+	style:--brand={theme.brand}
+	style:--on-brand={theme.onBrand}
+	style:--on-brand-muted={theme.onBrandMuted}
+	style:--on-brand-line={theme.onBrandLine}
+	style:--club={theme.club}
+	style:--on-club={theme.onClub}
+	style:--ink={theme.ink}
+	style:--muted={theme.muted}
+>
 	{#if navigating.to}
 		<div
 			role="status"

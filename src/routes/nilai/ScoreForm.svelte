@@ -104,7 +104,13 @@
 	Menilai {player.name}, bagian {step + 1} dari {steps.length + 1}
 	<div class="mt-3 flex gap-1">
 		{#each { length: steps.length + 1 }, i}
-			<button type="button" aria-label="Bagian {i + 1}" class={['h-1.5 flex-1 cursor-pointer', i <= step ? 'bg-white' : 'bg-white/25']} onclick={() => go(i)}></button>
+			<button
+				type="button"
+				aria-label="Bagian {i + 1}"
+				class="h-1.5 flex-1 cursor-pointer"
+				style:background-color={i <= step ? 'var(--on-brand)' : 'var(--on-brand-line)'}
+				onclick={() => go(i)}
+			></button>
 		{/each}
 	</div>
 </Hero>
@@ -136,7 +142,7 @@
 					<div class="grid gap-1.5" style:grid-template-columns="repeat({Math.min(scale.length, 5)}, minmax(0, 1fr))">
 						{#each scale as s}
 							<button type="button" aria-pressed={values[item.key] === s.value}
-								class={['cursor-pointer rounded-md px-0.5 py-2', values[item.key] === s.value ? 'bg-brand text-white' : 'bg-slate-100']}
+								class={['cursor-pointer rounded-md px-0.5 py-2', values[item.key] === s.value ? 'bg-brand text-on-brand' : 'bg-slate-100 text-ink']}
 								onclick={() => (values[item.key] = values[item.key] === s.value ? undefined : s.value)}>
 								<span class="font-display block text-2xl leading-none font-bold">{s.value}</span>
 								{#if scale.length <= 5}<span class="mt-1 block text-[11px] opacity-70">{s.label}</span>{/if}
@@ -181,9 +187,9 @@
 	<div class="flex gap-2 pt-2">
 		{#if step > 0}<button type="button" class="btn" onclick={() => go(step - 1)}>Kembali</button>{/if}
 		{#if current}
-			<button type="button" class="btn border-club bg-club font-display flex-1 py-3 text-lg text-white" onclick={() => go(step + 1)}>Lanjut ke {steps[step + 1]?.name.replace(/^Kemampuan /, '') ?? 'Catatan'}</button>
+			<button type="button" class="btn-club font-display flex-1 py-3 text-lg" onclick={() => go(step + 1)}>Lanjut ke {steps[step + 1]?.name.replace(/^Kemampuan /, '') ?? 'Catatan'}</button>
 		{:else}
-			<button type="submit" disabled={saving} class="btn border-club bg-club font-display flex-1 py-3 text-lg text-white disabled:opacity-60">
+			<button type="submit" disabled={saving} class="btn-club font-display flex-1 py-3 text-lg disabled:opacity-60">
 				{#if saving}<Spinner /><span>Menyimpan...</span>{:else}Simpan penilaian{/if}
 			</button>
 		{/if}

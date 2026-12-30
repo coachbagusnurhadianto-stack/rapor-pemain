@@ -1,8 +1,16 @@
-import { allowed } from '#lib/server/auth.js';
-import { getSettings } from '#lib/server/db.js';
-import { DEFAULTS } from '#lib/core.js';
+import { getPublicSettings, getSettings } from '#lib/server/db.js';
 
-export async function load({ cookies }) {
-	if (!allowed(cookies.get('session'))) return { settings: DEFAULTS, loggedIn: false };
-	return { settings: await getSettings(), loggedIn: true };
+export async function load({ locals }) {
+	if (!locals.user) {
+		return {
+			settings: await getPublicSettings(),
+			loggedIn: false,
+			user: null
+		};
+	}
+	return {
+		settings: await getSettings(),
+		loggedIn: true,
+		user: locals.user
+	};
 }
