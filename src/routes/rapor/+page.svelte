@@ -332,7 +332,7 @@
 			<a class="btn-primary" href="/nilai?p={data.player.id}">Mulai nilai</a>
 		</div>
 	{:else}
-		<div class="relative bg-white print:flex print:min-h-[275mm] print:flex-col">
+		<div class="relative bg-white print:block">
 			<!-- Watermark latar belakang -->
 			<div class="pointer-events-none fixed inset-0 z-0 hidden items-center justify-center print:flex" aria-hidden="true">
 				{#if settings.logo}
@@ -342,7 +342,7 @@
 				{/if}
 			</div>
 
-			<header class="relative z-10 bg-white px-5 pt-6 pb-3 text-ink print:px-0 print:pt-0 print:pb-2">
+			<header class="relative z-10 bg-white px-5 pt-6 pb-3 text-ink print:px-0 print:pt-0 print:pb-1.5">
 				<div class="grid grid-cols-[56px_1fr_56px] items-center gap-3 px-1 sm:grid-cols-[76px_1fr_76px] sm:px-3 print:grid-cols-[72px_1fr_72px] print:px-4">
 					<div class="flex h-[64px] w-[56px] items-center justify-center sm:h-[84px] sm:w-[76px] print:h-[78px] print:w-[72px]">
 						{#if settings.logo}
@@ -388,7 +388,7 @@
 				</div>
 
 				<!-- Garis ganda dengan permata di tengah -->
-				<div class="mt-3.5 flex items-center gap-2.5 print:mt-2.5" aria-hidden="true">
+				<div class="mt-3.5 flex items-center gap-2.5 print:mt-1.5" aria-hidden="true">
 					<div class="flex flex-1 flex-col gap-[2px]">
 						<div class="h-[1.5px] w-full bg-club"></div>
 						<div class="h-[2.5px] w-full bg-brand"></div>
@@ -400,7 +400,7 @@
 					</div>
 				</div>
 
-				<h1 class="font-display mt-3 text-center text-2xl leading-tight font-bold tracking-wide text-ink print:mt-2 print:text-xl">
+				<h1 class="font-display mt-3 text-center text-2xl leading-tight font-bold tracking-wide text-ink print:mt-1.5 print:text-xl">
 					Rapor Perkembangan Pemain
 				</h1>
 			</header>
@@ -416,7 +416,7 @@
 				{/if}
 			</div>
 
-			<article class="relative z-10 flex-1 space-y-4 px-5 py-4 text-sm print:space-y-1.5 print:px-0 print:py-1.5 print:text-[11px]">
+			<article class="relative z-10 space-y-4 px-5 py-4 text-sm print:space-y-1.5 print:px-0 print:py-1 print:text-[11px]">
 			<div class="grid grid-cols-3 gap-x-4 gap-y-2 border-b border-slate-200 pb-3 print:grid-cols-4 print:gap-x-3 print:gap-y-1 print:pb-1.5">
 				{#each bio as [key, value]}<div><div class="text-xs text-muted print:text-[10px]">{key}</div><div class="font-semibold text-ink">{value}</div></div>{/each}
 			</div>
@@ -607,9 +607,9 @@
 				</div>
 			{/if}
 
-			<div class="break-inside-avoid pt-4 text-right text-ink print:pt-4 print:text-[11px]">
+			<div class="break-inside-avoid pt-3 text-right text-ink print:pt-2.5 print:text-[11px]">
 				<p>Pelatih,</p>
-				<div class="h-14 print:h-10"></div>
+				<div class="h-12 print:h-8"></div>
 				<b>{test.coach || '....................'}</b>
 			</div>
 
@@ -619,7 +619,7 @@
 			</div>
 		</article>
 
-			<footer class="relative z-10 mt-4 bg-white pb-4 print:mt-auto print:pb-0" aria-label="Footer rapor">
+			<footer class="relative z-10 mt-4 bg-white pb-4 break-inside-avoid print:mt-3 print:pb-0" aria-label="Footer rapor">
 				<div class="flex items-center gap-2 sm:gap-3">
 					<svg class="h-5 w-10 shrink-0 sm:w-20 print:w-24" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
 						<polygon points="0,0 84,0 92,12 84,24 0,24" fill="var(--brand)" />

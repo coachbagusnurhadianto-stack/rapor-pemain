@@ -58,5 +58,5 @@
 		background: white;
 	}
 	tr { break-inside: avoid; }
-	@page { size: A4; margin: 8mm 10mm; }
+	@page { size: A4; margin: 6mm 10mm; }
 }
