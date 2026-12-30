@@ -416,7 +416,7 @@
 				{/if}
 			</div>
 
-			<article class="relative z-10 space-y-4 px-5 py-4 text-sm print:space-y-1.5 print:px-0 print:py-1 print:text-[11px]">
+			<article class="relative z-10 space-y-4 px-5 py-4 text-sm print:space-y-1.5 print:px-0 print:pt-1 print:pb-11 print:text-[11px]">
 			<div class="grid grid-cols-3 gap-x-4 gap-y-2 border-b border-slate-200 pb-3 print:grid-cols-4 print:gap-x-3 print:gap-y-1 print:pb-1.5">
 				{#each bio as [key, value]}<div><div class="text-xs text-muted print:text-[10px]">{key}</div><div class="font-semibold text-ink">{value}</div></div>{/each}
 			</div>
@@ -619,7 +619,7 @@
 			</div>
 		</article>
 
-			<footer class="relative z-10 mt-4 bg-white pb-4 break-inside-avoid print:mt-1.5 print:pb-0" aria-label="Footer rapor">
+			<footer class="relative z-10 mt-4 bg-white pb-4 print:fixed print:inset-x-0 print:bottom-0 print:mt-0 print:pb-0" aria-label="Footer rapor">
 				<div class="flex items-center gap-2 sm:gap-3">
 					<svg class="h-5 w-10 shrink-0 sm:w-20 print:w-24" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
 						<polygon points="0,0 84,0 92,12 84,24 0,24" fill="var(--brand)" />
