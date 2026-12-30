@@ -50,6 +50,23 @@
 		}
 		return { text: `${diff > 0 ? '+' : '-'}${formatIdNum(Math.abs(diff))}`, tone: row.status.tone };
 	};
+	const groupColumns = $derived.by(() => {
+		if (groups.length <= 1) return [groups];
+		const weights = groups.map(([, list]) => list.length + 1.5);
+		const total = weights.reduce((sum, w) => sum + w, 0);
+		let bestSplit = 1;
+		let bestDiff = Infinity;
+		let running = 0;
+		for (let i = 0; i < groups.length - 1; i++) {
+			running += weights[i];
+			const diff = Math.abs(running - (total - running));
+			if (diff < bestDiff) {
+				bestDiff = diff;
+				bestSplit = i + 1;
+			}
+		}
+		return [groups.slice(0, bestSplit), groups.slice(bestSplit)];
+	});
 	const formatIdNum = (value) => Number(value).toFixed(1).replace(/\.0$/, '').replace('.', ',');
 	const joinList = (items) => {
 		if (items.length <= 1) return items[0] ?? '';
@@ -334,58 +351,71 @@
 				<p class="flex flex-wrap gap-x-3">{#each scaleList as s}<span>{s.value} = {s.label}</span>{/each}</p>
 			</div>
 
-			<div class="overflow-x-auto rounded-md border border-slate-200 print:overflow-visible print:rounded-none print:border-slate-300">
-				<table class="w-full min-w-[520px] border-collapse text-left text-xs print:min-w-0 print:text-[10.5px] print:leading-tight">
-					<thead>
-						<tr class="bg-brand text-on-brand">
-							<th class="w-9 px-2 py-2 text-center font-semibold print:w-7 print:px-1.5 print:py-1">No</th>
-							<th class="px-2.5 py-2 font-semibold print:px-1.5 print:py-1">Aspek</th>
-							<th class="w-24 px-2 py-2 text-center font-semibold print:w-20 print:px-1.5 print:py-1">Sebelumnya</th>
-							<th class="w-22 px-2 py-2 text-center font-semibold print:w-18 print:px-1.5 print:py-1">Sekarang</th>
-							<th class="w-24 px-2 py-2 text-center font-semibold print:w-20 print:px-1.5 print:py-1">Perubahan</th>
-							<th class="w-28 px-2.5 py-2 font-semibold print:w-24 print:px-1.5 print:py-1">Predikat</th>
-						</tr>
-					</thead>
-					{#each groups as [name, list] (name)}
-						<tbody class="break-inside-avoid">
-							<tr class="border-y border-slate-200 bg-slate-100 print:border-slate-300">
-								<th colspan="6" class="px-2.5 py-1.5 font-display text-sm font-bold text-ink print:px-1.5 print:py-[3px] print:text-[11.5px]">
-									<div class="flex items-center justify-between gap-2">
-										<span>{name}</span>
-										{#if average(list)}
-											<span class="tabular-nums text-club">Rata-rata: {average(list)}</span>
-										{/if}
-									</div>
-								</th>
-							</tr>
-							{#each list as row, rowIndex (row.key)}
-								<tr class="border-b border-slate-100 even:bg-slate-50/50 print:border-slate-200">
-									<td class="px-2 py-1.5 text-center text-muted tabular-nums print:px-1.5 print:py-[2px]">{rowIndex + 1}</td>
-									<td class="px-2.5 py-1.5 text-ink print:px-1.5 print:py-[2px]">{row.score.name}</td>
-									<td class="px-2 py-1.5 text-center text-muted tabular-nums print:px-1.5 print:py-[2px]">
-										{row.before ? show(row.before) : '–'}
-									</td>
-									<td class="px-2 py-1.5 text-center font-semibold text-ink tabular-nums print:px-1.5 print:py-[2px]">
-										{show(row.score)}
-									</td>
-									<td
-										class={[
-											'px-2 py-1.5 text-center tabular-nums print:px-1.5 print:py-[2px]',
-											changeCell(row).tone === 'up'
-												? 'font-semibold text-[#14784a]'
-												: changeCell(row).tone === 'down'
-													? 'font-semibold text-red-600'
-													: 'text-muted'
-										]}
-									>
-										{changeCell(row).text}
-									</td>
-									<td class="px-2.5 py-1.5 text-ink print:px-1.5 print:py-[2px]">{predicateOf(row)}</td>
+			<div class="space-y-0 print:grid print:grid-cols-2 print:items-start print:gap-3 print:space-y-0">
+				{#each groupColumns as colGroups, colIndex (colIndex)}
+					<div
+						class={[
+							'overflow-x-auto border border-slate-200 print:overflow-visible print:rounded-none print:border print:border-slate-300',
+							groupColumns.length === 1
+								? 'rounded-md'
+								: colIndex === 0
+									? 'rounded-t-md border-b-0'
+									: 'rounded-b-md border-t-0'
+						]}
+					>
+						<table class="w-full min-w-[480px] border-collapse text-left text-xs print:min-w-0 print:text-[9.5px] print:leading-tight">
+							<thead class={colIndex > 0 ? 'hidden print:table-header-group' : ''}>
+								<tr class="bg-brand text-on-brand">
+									<th class="w-8 px-1.5 py-2 text-center font-semibold print:w-5 print:px-1 print:py-1">No</th>
+									<th class="px-2 py-2 font-semibold print:px-1 print:py-1">Aspek</th>
+									<th class="w-20 px-1.5 py-2 text-center font-semibold print:w-11 print:px-0.5 print:py-1 print:text-[8.5px]">Sebelumnya</th>
+									<th class="w-18 px-1.5 py-2 text-center font-semibold print:w-10 print:px-0.5 print:py-1 print:text-[8.5px]">Sekarang</th>
+									<th class="w-20 px-1.5 py-2 text-center font-semibold print:w-11 print:px-0.5 print:py-1 print:text-[8.5px]">Perubahan</th>
+									<th class="w-24 px-2 py-2 font-semibold print:w-14 print:px-1 print:py-1 print:text-[8.5px]">Predikat</th>
 								</tr>
+							</thead>
+							{#each colGroups as [name, list] (name)}
+								<tbody class="break-inside-avoid">
+									<tr class="border-y border-slate-200 bg-slate-100 print:border-slate-300">
+										<th colspan="6" class="px-2 py-1.5 font-display text-sm font-bold text-ink print:px-1.5 print:py-[3px] print:text-[10.5px]">
+											<div class="flex items-center justify-between gap-2">
+												<span>{name}</span>
+												{#if average(list)}
+													<span class="tabular-nums text-club">Rata-rata: {average(list)}</span>
+												{/if}
+											</div>
+										</th>
+									</tr>
+									{#each list as row, rowIndex (row.key)}
+										<tr class="border-b border-slate-100 even:bg-slate-50/50 print:border-slate-200">
+											<td class="px-1.5 py-1.5 text-center text-muted tabular-nums print:px-1 print:py-[2.5px]">{rowIndex + 1}</td>
+											<td class="px-2 py-1.5 text-ink print:px-1 print:py-[2.5px]">{row.score.name}</td>
+											<td class="px-1.5 py-1.5 text-center text-muted tabular-nums print:px-0.5 print:py-[2.5px]">
+												{row.before ? show(row.before) : '–'}
+											</td>
+											<td class="px-1.5 py-1.5 text-center font-semibold text-ink tabular-nums print:px-0.5 print:py-[2.5px]">
+												{show(row.score)}
+											</td>
+											<td
+												class={[
+													'px-1.5 py-1.5 text-center tabular-nums print:px-0.5 print:py-[2.5px]',
+													changeCell(row).tone === 'up'
+														? 'font-semibold text-[#14784a]'
+														: changeCell(row).tone === 'down'
+															? 'font-semibold text-red-600'
+															: 'text-muted'
+												]}
+											>
+												{changeCell(row).text}
+											</td>
+											<td class="px-2 py-1.5 text-ink print:px-1 print:py-[2.5px]">{predicateOf(row)}</td>
+										</tr>
+									{/each}
+								</tbody>
 							{/each}
-						</tbody>
-					{/each}
-				</table>
+						</table>
+					</div>
+				{/each}
 			</div>
 
 			{#if summary}
