@@ -343,8 +343,8 @@
 			</div>
 
 			<header class="relative z-10 bg-white px-5 pt-6 pb-3 text-ink print:px-0 print:pt-0 print:pb-2">
-				<div class="flex items-center gap-4 px-1 sm:gap-5 sm:px-2 print:gap-5 print:px-2">
-					<div class="flex h-[74px] w-[66px] shrink-0 items-center justify-center sm:h-[86px] sm:w-[76px] print:h-[78px] print:w-[70px]">
+				<div class="grid grid-cols-[56px_1fr_56px] items-center gap-3 px-1 sm:grid-cols-[76px_1fr_76px] sm:px-3 print:grid-cols-[72px_1fr_72px] print:px-4">
+					<div class="flex h-[64px] w-[56px] items-center justify-center sm:h-[84px] sm:w-[76px] print:h-[78px] print:w-[72px]">
 						{#if settings.logo}
 							<img
 								src={settings.logo}
@@ -361,7 +361,7 @@
 						{/if}
 					</div>
 
-					<div class="min-w-0 flex-1 text-left">
+					<div class="min-w-0 text-center">
 						<p
 							class="text-2xl leading-[1.08] font-bold tracking-wide text-brand sm:text-[28px] print:text-[25px]"
 							style="font-family: Georgia, 'Times New Roman', serif;"
@@ -372,7 +372,7 @@
 							{kopSubtitle}
 						</p>
 						{#if kopContacts.length}
-							<p class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-snug text-muted print:mt-1 print:text-[9.5px]">
+							<p class="mt-1.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[11px] leading-snug text-muted print:mt-1 print:text-[9.5px]">
 								{#each kopContacts as item, idx (item)}
 									{#if idx > 0}<span class="text-slate-300" aria-hidden="true">|</span>{/if}
 									<span>{item}</span>
@@ -383,6 +383,8 @@
 							<p class="mt-0.5 text-[11px] leading-snug text-muted print:text-[9.5px]">Alamat: {settings.address}</p>
 						{/if}
 					</div>
+
+					<div aria-hidden="true"></div>
 				</div>
 
 				<!-- Garis ganda dengan permata di tengah -->
