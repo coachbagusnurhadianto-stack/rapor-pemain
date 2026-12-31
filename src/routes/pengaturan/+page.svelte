@@ -19,7 +19,7 @@
 	let coachName = $state('');
 	let phone = $state('');
 	let email = $state('');
-	let website = $state('');
+	let contactRows = $state([]);
 	let tagline = $state(DEFAULTS.tagline);
 	let limitMeetings = $state(true);
 	let meetingsPerMonth = $state('4');
@@ -117,7 +117,13 @@
 		coachName = s.coach;
 		phone = s.phone ?? '';
 		email = s.email ?? '';
-		website = s.website ?? '';
+		if (Array.isArray(s.contacts)) {
+			contactRows = s.contacts.map((c) => ({ id: uid(), label: c.label ?? '', value: c.value ?? '' }));
+		} else if (s.website) {
+			contactRows = [{ id: uid(), label: 'Web', value: s.website }];
+		} else {
+			contactRows = [];
+		}
 		tagline = s.tagline ?? DEFAULTS.tagline;
 		limitMeetings = s.limitMeetings !== false;
 		meetingsPerMonth = String(s.meetingsPerMonth ?? DEFAULTS.meetingsPerMonth);
@@ -217,10 +223,25 @@
 		}
 	}
 
+	const serializedContacts = $derived(
+		JSON.stringify(
+			contactRows
+				.map((row) => ({ label: row.label.trim(), value: row.value.trim() }))
+				.filter((row) => row.label || row.value)
+		)
+	);
+
 	function validateGeneral() {
 		if (!webName.trim()) return 'Nama web wajib diisi.';
 		if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
 			return 'Format email tidak valid.';
+		}
+		for (const row of contactRows) {
+			const hasLabel = !!row.label.trim();
+			const hasValue = !!row.value.trim();
+			if (hasLabel !== hasValue) {
+				return 'Setiap baris kontak tambahan wajib memiliki label dan isi.';
+			}
 		}
 		if (limitMeetings) {
 			const meetings = Number(String(meetingsPerMonth).trim());
@@ -375,6 +396,13 @@
 		scaleRows = scaleRows.filter((row) => row.id !== id);
 	};
 
+	const addContactRow = () => {
+		contactRows = [...contactRows, { id: uid(), label: '', value: '' }];
+	};
+	const removeContactRow = (id) => {
+		contactRows = contactRows.filter((row) => row.id !== id);
+	};
+
 	const addFieldRow = () => {
 		fieldRows = [...fieldRows, { id: uid(), name: '' }];
 	};
@@ -437,6 +465,7 @@
 	>
 		<input type="hidden" name="scale" value={serializedScale} />
 		<input type="hidden" name="fields" value={serializedFields} />
+		<input type="hidden" name="contacts" value={serializedContacts} />
 
 		<div>
 			<h2 class="title">Identitas & penilaian</h2>
@@ -470,10 +499,48 @@
 					<input class="input" type="email" name="email" bind:value={email} placeholder="coach@domain.com" />
 				</label>
 			</div>
-			<label class="label">
-				Link website (opsional)
-				<input class="input" name="website" bind:value={website} placeholder="Kosongkan untuk pakai link web ini otomatis" />
-			</label>
+			<div class="space-y-2.5 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
+				<div class="flex items-center justify-between gap-2">
+					<div>
+						<p class="text-sm font-semibold text-ink">Info & kontak tambahan kop</p>
+						<p class="text-xs text-muted">Tambahkan baris bebas seperti Instagram, Facebook, Web, atau YouTube.</p>
+					</div>
+					<button type="button" class="btn shrink-0 px-3 py-1.5 text-xs" onclick={addContactRow}>+ Tambah</button>
+				</div>
+
+				<div class="space-y-2">
+					{#each contactRows as row (row.id)}
+						<div class="flex items-center gap-2">
+							<input
+								type="text"
+								aria-label="Label kontak"
+								placeholder="Label (mis. Instagram)"
+								bind:value={row.label}
+								class="input mt-0 w-32 shrink-0 text-sm sm:w-36"
+							/>
+							<input
+								type="text"
+								aria-label="Isi kontak"
+								placeholder="Isi (mis. @coachbagus)"
+								bind:value={row.value}
+								class="input mt-0 min-w-0 flex-1 text-sm"
+							/>
+							<button
+								type="button"
+								aria-label="Hapus kontak"
+								onclick={() => removeContactRow(row.id)}
+								class="btn h-11 w-10 shrink-0 px-0 text-muted hover:border-red-500 hover:text-red-600"
+							>
+								×
+							</button>
+						</div>
+					{:else}
+						<p class="rounded-md border border-dashed border-slate-300 bg-white px-3 py-2 text-xs text-muted">
+							Belum ada kontak tambahan. Ketuk "+ Tambah" untuk menambahkan Instagram, Facebook, Web, atau lainnya.
+						</p>
+					{/each}
+				</div>
+			</div>
 			<label class="label">
 				Tagline footer rapor
 				<input class="input" name="tagline" bind:value={tagline} placeholder={DEFAULTS.tagline} />

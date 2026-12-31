@@ -12,9 +12,18 @@
 	let saving = $state(false);
 	let deletingId = $state('');
 
+	// Multi-select (hold row to select)
+	let selectedIds = $state([]);
+	let bulkDeleting = $state(false);
+	let holdTimer = null;
+	let holdStart = null;
+	let suppressClickId = '';
+
 	const fields = $derived(lines(data.settings.fields));
 	const sports = $derived(Object.keys(data.settings.sports));
 	const shown = $derived(data.players.filter((p) => p.name.toLowerCase().includes(search.toLowerCase())));
+	const selecting = $derived(selectedIds.length > 0);
+	const allShownSelected = $derived(shown.length > 0 && shown.every((p) => selectedIds.includes(p.id)));
 
 	const groups = $derived(
 		[...new Set([...GROUPS, ...sports])]
@@ -22,6 +31,69 @@
 			.filter(([, list]) => list.length)
 	);
 	const assessed = $derived(data.players.filter((p) => p.assessed).length);
+
+	const clearSelection = () => {
+		selectedIds = [];
+	};
+
+	const toggleSelect = (id) => {
+		if (selectedIds.includes(id)) {
+			selectedIds = selectedIds.filter((item) => item !== id);
+		} else {
+			selectedIds = [...selectedIds, id];
+		}
+	};
+
+	const toggleSelectAll = () => {
+		if (allShownSelected) {
+			const shownSet = new Set(shown.map((p) => p.id));
+			selectedIds = selectedIds.filter((id) => !shownSet.has(id));
+		} else {
+			selectedIds = [...new Set([...selectedIds, ...shown.map((p) => p.id)])];
+		}
+	};
+
+	const cancelHold = () => {
+		if (holdTimer) {
+			clearTimeout(holdTimer);
+			holdTimer = null;
+		}
+		holdStart = null;
+	};
+
+	const onRowPointerDown = (event, id) => {
+		if (event.button !== undefined && event.button !== 0) return;
+		cancelHold();
+		holdStart = { x: event.clientX, y: event.clientY };
+		holdTimer = setTimeout(() => {
+			holdTimer = null;
+			suppressClickId = id;
+			if (!selectedIds.includes(id)) {
+				selectedIds = [...selectedIds, id];
+			}
+			navigator.vibrate?.(15);
+		}, 450);
+	};
+
+	const onRowPointerMove = (event) => {
+		if (!holdStart || !holdTimer) return;
+		const dx = Math.abs(event.clientX - holdStart.x);
+		const dy = Math.abs(event.clientY - holdStart.y);
+		if (dx > 10 || dy > 10) cancelHold();
+	};
+
+	const onSummaryClick = (event, id) => {
+		if (suppressClickId === id) {
+			event.preventDefault();
+			suppressClickId = '';
+			return;
+		}
+		if (selecting) {
+			event.preventDefault();
+			toggleSelect(id);
+		}
+	};
+
 	const open = (player) => {
 		editing = player;
 		panel = 'form';
@@ -82,6 +154,27 @@
 			if (result.type === 'success' && editing?.id === player.id) {
 				panel = '';
 				editing = null;
+			}
+			if (result.type === 'success') {
+				selectedIds = selectedIds.filter((id) => id !== player.id);
+			}
+			await update();
+		};
+	};
+	const submitDeleteMany = ({ cancel }) => {
+		if (!selectedIds.length) {
+			cancel();
+			return;
+		}
+		if (!confirm(`Hapus ${selectedIds.length} pemain terpilih beserta seluruh penilaiannya?`)) {
+			cancel();
+			return;
+		}
+		bulkDeleting = true;
+		return async ({ result, update }) => {
+			bulkDeleting = false;
+			if (result.type === 'success') {
+				selectedIds = [];
 			}
 			await update();
 		};
@@ -145,7 +238,7 @@
 			<h2 class="title">Import pemain (.xlsx / .csv)</h2>
 			<a class="btn shrink-0 px-3 py-1.5 text-xs" href="/template-pemain" download data-sveltekit-reload>Unduh template (.xlsx)</a>
 		</div>
-		<p class="text-xs text-slate-500">Upload file Excel (.xlsx) atau CSV, atau tempel daftar satu pemain per baris.</p>
+		<p class="text-xs text-muted">Upload file Excel (.xlsx) atau CSV, atau tempel daftar satu pemain per baris.</p>
 		<label class="label">File Excel (.xlsx) atau CSV<input class="input" type="file" name="file" accept=".xlsx,.csv,.txt" onchange={() => (formError = '')} /></label>
 		<label class="label">Atau tempel daftar manual
 			<textarea class="input" name="list" rows="4" placeholder="Budi Santoso, Budi, , U12, Striker" oninput={() => (formError = '')}></textarea>
@@ -160,18 +253,58 @@
 	</form>
 {/if}
 
+{#if selecting}
+	<div class="sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2.5 shadow-sm">
+		<span class="text-sm font-semibold text-brand tabular-nums">{selectedIds.length} dipilih</span>
+		<button type="button" class="btn px-2.5 py-1 text-xs" onclick={toggleSelectAll}>
+			{allShownSelected ? 'Batal semua' : 'Pilih semua'}
+		</button>
+		<button type="button" class="btn px-2.5 py-1 text-xs" onclick={clearSelection}>Batal</button>
+		<form method="POST" action="?/deleteMany" {@attach enhance(submitDeleteMany)} class="ml-auto">
+			<input type="hidden" name="ids" value={JSON.stringify(selectedIds)} />
+			<button
+				type="submit"
+				disabled={bulkDeleting}
+				class="btn border-red-600 bg-red-600 px-3 py-1 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+			>
+				{#if bulkDeleting}<Spinner /><span>Menghapus...</span>{:else}Hapus ({selectedIds.length}){/if}
+			</button>
+		</form>
+	</div>
+{:else if shown.length > 0}
+	<p class="px-1 text-xs text-muted">Tahan baris pemain untuk memilih beberapa pemain.</p>
+{/if}
+
 </div>
 
 {#each groups as [name, list] (name)}
 	<h2 class="title border-brand border-b-2 px-6 pt-4 pb-1.5 text-2xl">{name}</h2>
 	{#each list as p (p.id)}
-		<article class="relative border-b border-slate-200">
+		<article class={['relative border-b border-slate-200 transition-colors', selectedIds.includes(p.id) && 'bg-slate-100']}>
 			<details>
-				<summary class="flex cursor-pointer list-none items-center gap-3 px-6 py-3">
+				<summary
+					class="flex cursor-pointer list-none items-center gap-3 px-6 py-3 select-none"
+					onpointerdown={(e) => onRowPointerDown(e, p.id)}
+					onpointermove={onRowPointerMove}
+					onpointerup={cancelHold}
+					onpointercancel={cancelHold}
+					onpointerleave={cancelHold}
+					oncontextmenu={(e) => { if (selecting) e.preventDefault(); }}
+					onclick={(e) => onSummaryClick(e, p.id)}
+				>
+					{#if selecting}
+						<input
+							type="checkbox"
+							checked={selectedIds.includes(p.id)}
+							aria-label="Pilih {p.name}"
+							tabindex="-1"
+							class="pointer-events-none h-4 w-4 shrink-0 accent-brand"
+						/>
+					{/if}
 					<span class="font-display text-club w-10 shrink-0 text-3xl font-bold">{p.data['Nomor Punggung'] || initials(p.name)}</span>
 					<span class="min-w-0 flex-1">
 						<span class="font-display block truncate text-xl leading-tight font-semibold">{p.name}</span>
-						<span class="flex gap-x-3 text-sm text-slate-500">
+						<span class="flex gap-x-3 text-sm text-muted">
 							{#each [p.data['Posisi'], p.data['Kelompok Umur']].filter(Boolean) as info}<span>{info}</span>{/each}
 						</span>
 					</span>
@@ -180,13 +313,13 @@
 				<div class="space-y-3 px-6 pb-4">
 					<dl class="grid grid-cols-2 gap-x-4 gap-y-2 rounded-md border border-slate-200 bg-slate-50/70 p-3 text-xs">
 						<div>
-							<dt class="text-slate-500">Cabang</dt>
+							<dt class="text-muted">Cabang</dt>
 							<dd class="font-medium text-ink">{p.sport}</dd>
 						</div>
 						{#each fields as field}
 							{#if p.data[field]}
 								<div>
-									<dt class="text-slate-500">{field}</dt>
+									<dt class="text-muted">{field}</dt>
 									<dd class="font-medium text-ink">{p.data[field]}</dd>
 								</div>
 							{/if}
@@ -205,11 +338,11 @@
 					</div>
 				</div>
 			</details>
-			{#if !p.assessed}
+			{#if !p.assessed && !selecting}
 				<a class="btn-club absolute top-3.5 right-6 [details[open]~&]:hidden" href="/nilai?p={p.id}">Nilai</a>
 			{/if}
 		</article>
 	{/each}
 {:else}
-	<p class="px-6 py-8 text-center text-slate-500">{search ? 'Tidak ada nama yang cocok.' : 'Belum ada pemain. Ketuk Tambah atau Import.'}</p>
+	<p class="px-6 py-8 text-center text-muted">{search ? 'Tidak ada nama yang cocok.' : 'Belum ada pemain. Ketuk Tambah atau Import.'}</p>
 {/each}

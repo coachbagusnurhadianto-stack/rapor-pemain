@@ -1,5 +1,5 @@
 import { fail } from '@sveltejs/kit';
-import { getAllTests, getPlayers, getSettings, savePlayers, deletePlayer } from '#lib/server/db.js';
+import { getAllTests, getPlayers, getSettings, savePlayers, deletePlayer, deletePlayers } from '#lib/server/db.js';
 import { parseXlsxRows } from '#lib/server/xlsx.js';
 import { lines, ratio, parseScale } from '#lib/core.js';
 
@@ -117,5 +117,18 @@ export const actions = {
 	delete: async ({ request }) => {
 		await deletePlayer(String((await request.formData()).get('id')));
 		return { message: 'Pemain dihapus.' };
+	},
+
+	deleteMany: async ({ request }) => {
+		let ids = [];
+		try {
+			const parsed = JSON.parse(String((await request.formData()).get('ids') ?? '[]'));
+			if (Array.isArray(parsed)) ids = parsed;
+		} catch {
+			return fail(400, { error: 'Daftar pemain tidak valid.' });
+		}
+		const count = await deletePlayers(ids);
+		if (!count) return fail(400, { error: 'Pilih minimal satu pemain untuk dihapus.' });
+		return { message: `${count} pemain dihapus.` };
 	}
 };

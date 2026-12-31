@@ -9,13 +9,32 @@ export const actions = {
 	general: async ({ request }) => {
 		const f = await request.formData();
 		const settings = await getSettings();
-		for (const key of ['web', 'club', 'address', 'coach', 'phone', 'email', 'website', 'tagline', 'scale', 'fields']) {
+		for (const key of ['web', 'club', 'address', 'coach', 'phone', 'email', 'tagline', 'scale', 'fields']) {
 			settings[key] = text(f, key);
 		}
 		if (!settings.web) return fail(400, { error: 'Nama web wajib diisi.' });
 		if (settings.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(settings.email)) {
 			return fail(400, { error: 'Format email tidak valid.' });
 		}
+		let contacts = [];
+		try {
+			const parsedContacts = JSON.parse(text(f, 'contacts') || '[]');
+			if (Array.isArray(parsedContacts)) {
+				for (const entry of parsedContacts) {
+					const label = String(entry?.label ?? '').trim();
+					const value = String(entry?.value ?? '').trim();
+					if (!label && !value) continue;
+					if (!label || !value) {
+						return fail(400, { error: 'Setiap baris kontak tambahan wajib memiliki label dan isi.' });
+					}
+					contacts.push({ label, value });
+				}
+			}
+		} catch {
+			return fail(400, { error: 'Format kontak tambahan tidak valid.' });
+		}
+		settings.contacts = contacts;
+		delete settings.website;
 		settings.scale = settings.scale.replace(/\r/g, '');
 		const parsedScale = parseScale(settings.scale);
 		const uniqueValues = new Set(parsedScale.map((item) => item.value));

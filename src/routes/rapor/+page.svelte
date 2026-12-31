@@ -1,31 +1,43 @@
 <script>
+	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
-	import { page } from '$app/state';
 	import PlayerSelect from '#lib/PlayerSelect.svelte';
 	import Hero from '#lib/Hero.svelte';
 	import CoachShield from '#lib/CoachShield.svelte';
+	import Spinner from '#lib/Spinner.svelte';
 	import { bmi, compare, initials, ratio, lines, parseScale, parseTemplate, DEFAULTS } from '#lib/core.js';
 
-	let { data } = $props();
+	let { data, form } = $props();
+
+	// Multi-select for Riwayat penilaian (hold row to select)
+	let selectedTestIds = $state([]);
+	let bulkDeletingTests = $state(false);
+	let holdTimer = null;
+	let holdStart = null;
+	let suppressClickId = '';
 
 	const settings = $derived(data.settings);
 	const kopTitle = $derived((settings.coach || settings.club || settings.web || 'Football Coach').toUpperCase());
 	const kopSubtitle = $derived((settings.web || 'Football Coach').toUpperCase());
 	const kopInitials = $derived(initials(settings.coach || settings.club || settings.web || 'FC') || 'FC');
-	const kopWebsite = $derived(String(settings.website ?? '').trim() || page.url.host);
 	const kopTagline = $derived((String(settings.tagline ?? '').trim() || DEFAULTS.tagline).toUpperCase());
+	const customContacts = $derived(
+		Array.isArray(settings.contacts)
+			? settings.contacts.filter((c) => c?.label?.trim() && c?.value?.trim())
+			: []
+	);
 	const kopContacts = $derived(
 		[
 			settings.phone ? `Telepon: ${settings.phone}` : '',
 			settings.email ? `Email: ${settings.email}` : '',
-			kopWebsite ? `Web: ${kopWebsite}` : ''
+			...customContacts.map((c) => `${c.label.trim()}: ${c.value.trim()}`)
 		].filter(Boolean)
 	);
 	const footerMeta = $derived(
 		[
 			settings.address,
 			settings.email ? `email: ${settings.email}` : '',
-			kopWebsite
+			...customContacts.map((c) => `${c.label.trim()}: ${c.value.trim()}`)
 		].filter(Boolean)
 	);
 	const index = $derived.by(() => {
@@ -317,6 +329,107 @@
 			text,
 			journey
 		};
+	});
+	const testHistory = $derived(
+		[...data.tests].reverse().map((t) => {
+			const stats = testScaledAvg(t);
+			const att = t.attendance;
+			const attTotal = att
+				? (Number(att.present) || 0) + (Number(att.sick) || 0) + (Number(att.permit) || 0) + (Number(att.absent) || 0)
+				: 0;
+			return {
+				...t,
+				displayDate: formatDate(t.date),
+				avg: stats ? formatIdNum(stats.value) : '',
+				max: stats ? formatIdNum(stats.max) : '',
+				attSummary: attTotal > 0 ? `Hadir ${Number(att.present) || 0}/${attTotal}` : '',
+				active: t.id === test?.id
+			};
+		})
+	);
+	const selectingTests = $derived(selectedTestIds.length > 0);
+	const allTestsSelected = $derived(
+		testHistory.length > 0 && testHistory.every((t) => selectedTestIds.includes(t.id))
+	);
+
+	const clearTestSelection = () => {
+		selectedTestIds = [];
+	};
+	const toggleTestSelect = (id) => {
+		if (selectedTestIds.includes(id)) {
+			selectedTestIds = selectedTestIds.filter((item) => item !== id);
+		} else {
+			selectedTestIds = [...selectedTestIds, id];
+		}
+	};
+	const toggleSelectAllTests = () => {
+		if (allTestsSelected) {
+			selectedTestIds = [];
+		} else {
+			selectedTestIds = testHistory.map((t) => t.id);
+		}
+	};
+	const cancelHold = () => {
+		if (holdTimer) {
+			clearTimeout(holdTimer);
+			holdTimer = null;
+		}
+		holdStart = null;
+	};
+	const onHistoryPointerDown = (event, id) => {
+		if (event.button !== undefined && event.button !== 0) return;
+		cancelHold();
+		holdStart = { x: event.clientX, y: event.clientY };
+		holdTimer = setTimeout(() => {
+			holdTimer = null;
+			suppressClickId = id;
+			if (!selectedTestIds.includes(id)) {
+				selectedTestIds = [...selectedTestIds, id];
+			}
+			navigator.vibrate?.(15);
+		}, 450);
+	};
+	const onHistoryPointerMove = (event) => {
+		if (!holdStart || !holdTimer) return;
+		if (Math.abs(event.clientX - holdStart.x) > 10 || Math.abs(event.clientY - holdStart.y) > 10) {
+			cancelHold();
+		}
+	};
+	const onHistoryClick = (id) => {
+		if (suppressClickId === id) {
+			suppressClickId = '';
+			return;
+		}
+		if (selectingTests) {
+			toggleTestSelect(id);
+			return;
+		}
+		goto(`/rapor?p=${data.player.id}&t=${id}`);
+	};
+	const submitDeleteTests = ({ cancel }) => {
+		if (!selectedTestIds.length) {
+			cancel();
+			return;
+		}
+		if (!confirm(`Hapus ${selectedTestIds.length} riwayat penilaian terpilih?`)) {
+			cancel();
+			return;
+		}
+		bulkDeletingTests = true;
+		return async ({ result, update }) => {
+			bulkDeletingTests = false;
+			if (result.type === 'success') {
+				selectedTestIds = [];
+			}
+			await update();
+		};
+	};
+
+	$effect(() => {
+		const validIds = new Set(data.tests.map((t) => t.id));
+		if (selectedTestIds.some((id) => !validIds.has(id))) {
+			selectedTestIds = selectedTestIds.filter((id) => validIds.has(id));
+		}
 	});
 </script>
 
@@ -626,6 +739,92 @@
 				<button class="btn-club font-display flex-1 py-3 text-lg" onclick={() => window.print()}>Cetak / simpan PDF</button>
 				<a class="btn" href="/nilai?p={data.player.id}&t={test.id}">Ubah nilai</a>
 			</div>
+
+			<section class="space-y-3 border-t border-slate-200 pt-4 print:hidden">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<div>
+						<h2 class="title text-base text-ink">Riwayat penilaian</h2>
+						{#if !selectingTests}
+							<p class="text-xs text-muted">Tahan baris penilaian untuk memilih beberapa riwayat.</p>
+						{/if}
+					</div>
+				</div>
+
+				{#if form?.error}
+					<p role="alert" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">{form.error}</p>
+				{/if}
+				{#if form?.message}
+					<p role="status" class="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{form.message}</p>
+				{/if}
+
+				{#if selectingTests}
+					<div class="flex flex-wrap items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2">
+						<span class="text-xs font-semibold text-brand tabular-nums">{selectedTestIds.length} dipilih</span>
+						<button type="button" class="btn px-2.5 py-1 text-xs" onclick={toggleSelectAllTests}>
+							{allTestsSelected ? 'Batal semua' : 'Pilih semua'}
+						</button>
+						<button type="button" class="btn px-2.5 py-1 text-xs" onclick={clearTestSelection}>Batal</button>
+						<form method="POST" action="?/deleteMany" {@attach enhance(submitDeleteTests)} class="ml-auto">
+							<input type="hidden" name="ids" value={JSON.stringify(selectedTestIds)} />
+							<button
+								type="submit"
+								disabled={bulkDeletingTests}
+								class="btn border-red-600 bg-red-600 px-3 py-1 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+							>
+								{#if bulkDeletingTests}<Spinner /><span>Menghapus...</span>{:else}Hapus ({selectedTestIds.length}){/if}
+							</button>
+						</form>
+					</div>
+				{/if}
+
+				<ul class="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white">
+					{#each testHistory as item (item.id)}
+						<li class={[selectedTestIds.includes(item.id) ? 'bg-slate-100' : item.active ? 'bg-slate-50/70' : 'bg-white']}>
+							<div class="flex items-center gap-2 px-3 py-2.5">
+								<button
+									type="button"
+									class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left select-none"
+									onpointerdown={(e) => onHistoryPointerDown(e, item.id)}
+									onpointermove={onHistoryPointerMove}
+									onpointerup={cancelHold}
+									onpointercancel={cancelHold}
+									onpointerleave={cancelHold}
+									oncontextmenu={(e) => { if (selectingTests) e.preventDefault(); }}
+									onclick={() => onHistoryClick(item.id)}
+								>
+									{#if selectingTests}
+										<input
+											type="checkbox"
+											checked={selectedTestIds.includes(item.id)}
+											aria-label="Pilih penilaian {item.displayDate}"
+											tabindex="-1"
+											class="pointer-events-none h-4 w-4 shrink-0 accent-brand"
+										/>
+									{/if}
+									<span class="min-w-0 flex-1">
+										<span class="flex flex-wrap items-center gap-x-2 text-sm font-semibold text-ink">
+											<span>{item.displayDate}</span>
+											{#if item.active}
+												<span class="rounded bg-brand/10 px-1.5 py-0.5 text-[10px] font-semibold text-brand">Aktif</span>
+											{/if}
+										</span>
+										<span class="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted">
+											{#if item.coach}<span>{item.coach}</span>{/if}
+											{#if item.attSummary}<span>{item.attSummary}</span>{/if}
+										</span>
+									</span>
+									{#if item.avg}
+										<span class="font-display shrink-0 text-xl font-bold text-brand tabular-nums">{item.avg}</span>
+									{/if}
+								</button>
+								{#if !selectingTests}
+									<a class="btn shrink-0 px-2.5 py-1 text-xs" href="/nilai?p={data.player.id}&t={item.id}">Ubah</a>
+								{/if}
+							</div>
+						</li>
+					{/each}
+				</ul>
+			</section>
 		</article>
 
 			<footer class="relative z-10 mt-4 bg-white pb-4 print:fixed print:inset-x-0 print:bottom-0 print:mt-0 print:pb-0" aria-label="Footer rapor">

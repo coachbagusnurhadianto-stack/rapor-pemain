@@ -188,6 +188,17 @@ export async function deletePlayer(id) {
 	);
 }
 
+export async function deletePlayers(ids) {
+	const list = [...new Set(ids.map((id) => String(id ?? '').trim()).filter(Boolean))];
+	if (!list.length) return 0;
+	const statements = list.flatMap((id) => [
+		{ sql: 'DELETE FROM tests WHERE player_id = ?', args: [id] },
+		{ sql: 'DELETE FROM players WHERE id = ?', args: [id] }
+	]);
+	await (await connect()).batch(statements, 'write');
+	return list.length;
+}
+
 export const getAllTests = async () =>
 	(await run('SELECT * FROM tests ORDER BY date, rowid')).rows.map(toTest);
 
@@ -203,6 +214,16 @@ const testStatement = (t) => ({
 });
 export const saveTest = async (t) => (await connect()).execute(testStatement(t));
 export const deleteTest = (id) => run('DELETE FROM tests WHERE id = ?', [id]);
+
+export async function deleteTests(ids) {
+	const list = [...new Set(ids.map((id) => String(id ?? '').trim()).filter(Boolean))];
+	if (!list.length) return 0;
+	await (await connect()).batch(
+		list.map((id) => ({ sql: 'DELETE FROM tests WHERE id = ?', args: [id] })),
+		'write'
+	);
+	return list.length;
+}
 
 export async function exportAll() {
 	return {

@@ -38,7 +38,7 @@ export const DEFAULTS = {
 	coach: '',
 	phone: '',
 	email: '',
-	website: '',
+	contacts: [],
 	tagline: 'PROFESSIONAL FOOTBALL COACHING & TECHNICAL DEVELOPMENT',
 	limitMeetings: true,
 	meetingsPerMonth: 4,
