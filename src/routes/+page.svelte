@@ -1,6 +1,7 @@
 <script>
 	import Hero from '#lib/Hero.svelte';
 	import Spinner from '#lib/Spinner.svelte';
+	import { toast } from '#lib/toast.svelte.js';
 	import { enhance } from '$app/forms';
 	import { GROUPS, groupOf, initials, lines } from '#lib/core.js';
 
@@ -236,7 +237,7 @@
 	<form method="POST" action="?/bulk" enctype="multipart/form-data" novalidate {@attach enhance(submitBulk)} class="card space-y-3">
 		<div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
 			<h2 class="title">Import pemain (.xlsx / .csv)</h2>
-			<a class="btn shrink-0 px-3 py-1.5 text-xs" href="/template-pemain" download data-sveltekit-reload>Unduh template (.xlsx)</a>
+			<a class="btn shrink-0 px-3 py-1.5 text-xs" href="/template-pemain" download data-sveltekit-reload onclick={() => toast.info('Menyiapkan template Excel...')}>Unduh template (.xlsx)</a>
 		</div>
 		<p class="text-xs text-muted">Upload file Excel (.xlsx) atau CSV, atau tempel daftar satu pemain per baris.</p>
 		<label class="label">File Excel (.xlsx) atau CSV<input class="input" type="file" name="file" accept=".xlsx,.csv,.txt" onchange={() => (formError = '')} /></label>

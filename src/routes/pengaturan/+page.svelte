@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import Hero from '#lib/Hero.svelte';
 	import Spinner from '#lib/Spinner.svelte';
+	import { toast } from '#lib/toast.svelte.js';
 	import { DEFAULTS, lines, parseScale, parseTemplate, resolveTextTheme } from '#lib/core.js';
 
 	let { data, form } = $props();
@@ -43,6 +44,7 @@
 	let confirmPassword = $state('');
 	let accountError = $state('');
 	let savingAccount = $state(false);
+	let loggingOut = $state(false);
 
 	const previewTheme = $derived(
 		resolveTextTheme({
@@ -974,8 +976,20 @@
 				<h2 class="title">Akun login</h2>
 				<p class="mt-0.5 text-xs text-muted">Masuk sebagai <b class="text-ink">{data.user?.username ?? 'coach'}</b>. Ubah username atau password admin di sini.</p>
 			</div>
-			<form method="POST" action="/logout">
-				<button type="submit" class="btn-danger px-3 py-1.5 text-xs">Keluar</button>
+			<form
+				method="POST"
+				action="/logout"
+				{@attach enhance(() => {
+					loggingOut = true;
+					return async ({ update }) => {
+						loggingOut = false;
+						await update();
+					};
+				})}
+			>
+				<button type="submit" disabled={loggingOut} class="btn-danger px-3 py-1.5 text-xs disabled:opacity-60">
+					{#if loggingOut}<Spinner /><span>Keluar...</span>{:else}Keluar{/if}
+				</button>
 			</form>
 		</div>
 
@@ -1012,7 +1026,7 @@
 			<h2 class="title">Backup & pemulihan</h2>
 			<p class="mt-0.5 text-xs text-slate-500">Simpan salinan data secara berkala dalam format JSON.</p>
 		</div>
-		<a class="btn" href="/backup" download data-sveltekit-reload>Unduh JSON</a>
+		<a class="btn" href="/backup" download data-sveltekit-reload onclick={() => toast.info('Menyiapkan file backup JSON...')}>Unduh JSON</a>
 		<form
 			method="POST"
 			action="?/restore"
