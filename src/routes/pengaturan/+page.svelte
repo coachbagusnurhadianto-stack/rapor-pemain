@@ -810,9 +810,11 @@
 			<p role="alert" class="rounded-md border border-red-300 bg-red-50 px-3 py-2.5 text-sm text-red-700">{generalError}</p>
 		{/if}
 
-		<button type="submit" disabled={savingGeneral} class="btn-primary h-11 w-full sm:w-auto disabled:opacity-60">
-			{#if savingGeneral}<Spinner /><span>Menyimpan...</span>{:else}Simpan pengaturan{/if}
-		</button>
+		<div class="sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-10 -mx-4 -mb-4 rounded-b-lg border-t border-slate-200 bg-white/95 px-4 py-3 shadow-[0_-4px_12px_rgba(16,24,40,0.06)] backdrop-blur-sm">
+			<button type="submit" disabled={savingGeneral} class="btn-primary h-11 w-full disabled:opacity-60">
+				{#if savingGeneral}<Spinner /><span>Menyimpan...</span>{:else}Simpan pengaturan{/if}
+			</button>
+		</div>
 	</form>
 
 	<section class="card space-y-4">
